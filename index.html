@@ -271,6 +271,15 @@
         box-shadow:0 2px 8px rgba(0,0,0,.22);white-space:nowrap;
       }
       #selectAllRow .btn{width:100%}
+      /* 見出し右側の「全選択／全解除」（小さなピル型ボタン2つを横並び） */
+      .pl-head-actions{margin-left:auto;display:flex;gap:6px;flex:none;align-items:center}
+      .pl-head-btn{
+        min-height:32px;padding:5px 12px;border-radius:999px;
+        border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+        font-size:12.5px;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer;
+      }
+      .pl-head-btn:active{transform:scale(.97)}
+      .pl-head-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
 
       /* mix settings */
       .seg{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -548,6 +557,8 @@
         .pl-loading-spinner{width:28px;height:28px;border-width:3px}
         .pl-loading-label{font-size:10.5px;padding:3px 7px}
         .pl-name{font-size:12.5px}
+        .pl-head-btn{padding:5px 10px;font-size:12px;min-height:30px}
+        .pl-head-actions{gap:5px}
         .header-badge{font-size:10.5px;padding:4px 8px}
         input[type="text"],textarea,select{font-size:16px} /* iOSの自動ズーム防止 */
       }
@@ -629,11 +640,8 @@
           <div id="ytListWrap"></div>
 
           <section class="card" aria-labelledby="listH">
-            <h2 id="listH"><span class="dot"></span>プレイリスト</h2>
+            <h2 id="listH"><span class="dot"></span>プレイリスト<span class="pl-head-actions" id="plHeadActions" hidden><button class="pl-head-btn" type="button" id="selectAllBtn">全選択</button><button class="pl-head-btn" type="button" id="deselectAllBtn">全解除</button></span></h2>
             <div id="playlistList"></div>
-            <div class="btn-row" id="selectAllRow" hidden>
-              <button class="btn" type="button" id="selectAllBtn">すべて選択</button>
-            </div>
           </section>
 
           <details class="card manual-add" id="manualAdd">
@@ -1478,8 +1486,17 @@
     return "";
   }
   function updateSelectAllRow(){
-    var sar = $("selectAllRow");
-    if(sar) sar.hidden = !(state.playlists.length > 1 && state.playlists.some(function(p){ return !p.included; }));
+    var actions = $("plHeadActions");
+    if(!actions) return;
+    var has = state.playlists.length > 0;
+    actions.hidden = !has;
+    if(!has) return;
+    var selBtn = $("selectAllBtn");
+    var deselBtn = $("deselectAllBtn");
+    var hasUnselected = state.playlists.some(function(p){ return !p.included && !p.loading; });
+    var hasSelectedOrLoading = state.playlists.some(function(p){ return p.included || p.loading; });
+    if(selBtn) selBtn.disabled = !hasUnselected;
+    if(deselBtn) deselBtn.disabled = !hasSelectedOrLoading;
   }
   // 選択切り替え用の軽量更新：タップした1枚だけを書き換え、全カードの再描画や画像の作り直しをしない
   function applyPlaylistCard(pl){
@@ -2072,6 +2089,7 @@
         pl.loading = false;
         if(!tracks.length){
           pl.included = false;
+          pl._deselectOnLoad = false;
           persistSelection();
           if(!updatePlaylistCard(pl)) renderPlaylists();
           if(!silent) showStatus("「" + pl.name + "」に曲がありませんでした");
@@ -2080,15 +2098,18 @@
         pl.tracks = tracks;
         pl.tracksLoaded = true;
         pl.count = tracks.length;
-        pl.included = true;
+        // 読み込み中に「全解除」された場合は、読み終わっても選択しない
+        if(pl._deselectOnLoad){ pl.included = false; pl._deselectOnLoad = false; }
+        else { pl.included = true; }
         pl._totalsCache = null;
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
-        if(!silent) showStatus("「" + pl.name + "」を選択しました（" + tracks.length + " 曲）");
+        if(!silent && pl.included) showStatus("「" + pl.name + "」を選択しました（" + tracks.length + " 曲）");
         if(done) done();
       }).catch(function(err){
         pl.loading = false;
         pl.included = false;
+        pl._deselectOnLoad = false;
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
         showStatus(err.message || "曲の読み込みに失敗しました");
@@ -2155,19 +2176,31 @@
     showStatus("「" + name + "」を追加しました（" + tracks.length + " 曲）");
   });
 
-  /* すべて選択：未選択のものをまとめて選ぶ（YouTubeのものは曲を読み込みながら） */
+  /* 全選択：表示中のものをまとめて選ぶ（未読み込みのYouTubeリストは曲を読み込みながら） */
   $("selectAllBtn").addEventListener("click", function(){
     var rest = state.playlists.filter(function(p){ return !p.included; });
-    if(!rest.length){ showStatus("すべて選択済みです"); return; }
+    if(!rest.length){ return; }
     var needLoad = [];
     rest.forEach(function(p){
+      if(p.loading){ p._deselectOnLoad = false; return; }
       if(p.tracksLoaded === false){ needLoad.push(p); }
       else { p.included = true; }
     });
     persistSelection();
     syncPlaylistCards();
     if(needLoad.length) loadSequential(needLoad, 0, true);
-    else showStatus("すべて選択しました");
+  });
+
+  /* 全解除：すべての選択を外す（読み込み中のものは、読み終わっても選択しない） */
+  $("deselectAllBtn").addEventListener("click", function(){
+    var changed = false;
+    state.playlists.forEach(function(p){
+      if(p.loading){ if(!p._deselectOnLoad){ p._deselectOnLoad = true; changed = true; } }
+      else if(p.included){ p.included = false; changed = true; }
+    });
+    if(!changed) return;
+    persistSelection();
+    syncPlaylistCards();
   });
 
   document.querySelectorAll(".seg button").forEach(function(btn){
