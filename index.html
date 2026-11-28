@@ -189,11 +189,13 @@
       #playlistList{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;align-items:start}
       #playlistList .empty{grid-column:1/-1}
       .pl-card{
+        position:relative;
         border:1.5px solid var(--line);border-radius:14px;
         padding:8px;background:var(--bg);cursor:pointer;
-        overflow:hidden;transition:border-color .12s ease,background-color .12s ease;
+        overflow:hidden;transition:border-color .12s ease,background-color .12s ease,transform .08s ease;
         touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
       }
+      .pl-card:active{transform:scale(.97)}
       .pl-card.off{opacity:.68}
       .pl-card.off .pl-thumb{opacity:.75}
       .pl-card.on{
@@ -246,7 +248,28 @@
         border:1.5px dashed var(--line);border-radius:var(--radius);padding:26px 18px;text-align:center;color:var(--muted);font-size:13.5px;
       }
       .empty b{color:var(--ink);display:block;font-size:15px;margin-bottom:5px}
-      .pl-card.loading{opacity:.75}
+      /* 読み込み中：カード全体にスピナー＋「読み込み中…」を重ね、タップ済みだと一目で分かるようにする */
+      .pl-card.loading{cursor:wait;border-color:var(--red)}
+      .pl-card.loading .pl-thumb{opacity:.35}
+      .pl-card.loading .pl-check{opacity:0}
+      .pl-card.loading .pl-meta{opacity:.45}
+      .pl-loading-overlay{
+        position:absolute;inset:0;z-index:4;display:none;
+        flex-direction:column;align-items:center;justify-content:center;gap:9px;
+        background:color-mix(in srgb, var(--surface) 78%, transparent);
+        padding:8px;text-align:center;
+      }
+      .pl-card.loading .pl-loading-overlay{display:flex}
+      .pl-loading-spinner{
+        width:36px;height:36px;border-radius:50%;flex:none;
+        border:3.5px solid var(--line);border-top-color:var(--red);
+        animation:spin .7s linear infinite;
+      }
+      .pl-loading-label{
+        background:var(--red);color:#fff;border-radius:999px;
+        padding:4px 11px;font-size:11.5px;font-weight:900;line-height:1.35;letter-spacing:.02em;
+        box-shadow:0 2px 8px rgba(0,0,0,.22);white-space:nowrap;
+      }
       #selectAllRow .btn{width:100%}
 
       /* mix settings */
@@ -521,6 +544,9 @@
         .hero{padding:10px 0 2px}
         #playlistList{gap:8px}
         .pl-card{padding:6px}
+        .pl-loading-overlay{gap:6px;padding:4px}
+        .pl-loading-spinner{width:28px;height:28px;border-width:3px}
+        .pl-loading-label{font-size:10.5px;padding:3px 7px}
         .pl-name{font-size:12.5px}
         .header-badge{font-size:10.5px;padding:4px 8px}
         input[type="text"],textarea,select{font-size:16px} /* iOSの自動ズーム防止 */
@@ -533,6 +559,7 @@
         html{scroll-behavior:auto}
         .btn,.switch::after,.pl-card,.howto>summary .chev,.big-play{transition:none}
         .spin{animation:none}
+        .pl-loading-spinner{animation:none}
         .np-slide.slide-next,.np-slide.slide-prev{animation:none}
         .nudge .pl-card{animation:none}
       }
@@ -1464,7 +1491,20 @@
     el.classList.toggle("off", !pl.included);
     el.classList.toggle("loading", !!pl.loading);
     el.setAttribute("aria-pressed", pl.included ? "true" : "false");
-    el.setAttribute("aria-label", pl.name + (pl.included ? "（選択中）" : "（未選択）"));
+    if(pl.loading){
+      el.setAttribute("aria-busy", "true");
+      el.setAttribute("aria-label", pl.name + "（読み込み中）");
+      // 旧描画で作られたカードにもスピナーの重ね表示を用意する
+      if(!el.querySelector(".pl-loading-overlay")){
+        var ov = document.createElement("span");
+        ov.className = "pl-loading-overlay"; ov.setAttribute("aria-hidden", "true");
+        ov.innerHTML = '<span class="pl-loading-spinner"></span><span class="pl-loading-label">読み込み中…</span>';
+        el.appendChild(ov);
+      }
+    } else {
+      el.removeAttribute("aria-busy");
+      el.setAttribute("aria-label", pl.name + (pl.included ? "（選択中）" : "（未選択）"));
+    }
     var check = el.querySelector(".pl-check");
     if(check) check.textContent = pl.included ? "✓" : "";
     var loaded = pl.tracksLoaded !== false;
@@ -1513,11 +1553,12 @@
           ? '<img class="pl-thumb" src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async" />'
           : '<span class="pl-thumb pl-thumb-ph" aria-hidden="true">♪</span>';
         var countHtml = '<div class="pl-stats"><span class="pl-stat"><b>' + count + '</b><small>曲</small></span></div>';
-        return '<article class="pl-card ' + (pl.included ? "on" : "off") + (pl.loading ? " loading" : "") + '" data-toggle-pl="' + pl.id + '" role="button" tabindex="0" aria-pressed="' + (pl.included ? "true" : "false") + '" title="タップで選択／解除" aria-label="' + esc(pl.name) + (pl.included ? "（選択中）" : "（未選択）") + '">' +
+        return '<article class="pl-card ' + (pl.included ? "on" : "off") + (pl.loading ? " loading" : "") + '" data-toggle-pl="' + pl.id + '" role="button" tabindex="0" aria-pressed="' + (pl.included ? "true" : "false") + '"' + (pl.loading ? ' aria-busy="true"' : '') + ' title="タップで選択／解除" aria-label="' + esc(pl.name) + (pl.loading ? "（読み込み中）" : (pl.included ? "（選択中）" : "（未選択）")) + '">' +
           '<span class="pl-thumb-wrap">' + thumbHtml +
             (pl.ytId ? '' : '<button class="pl-del-overlay" type="button" data-del-pl="' + pl.id + '" aria-label="' + esc(pl.name) + 'を削除">✕</button>') +
             '<span class="pl-check" aria-hidden="true">' + (pl.included ? "✓" : "") + '</span></span>' +
           '<div class="pl-meta"><div class="pl-name">' + esc(pl.name) + '</div>' + countHtml + '</div>' +
+          '<span class="pl-loading-overlay" aria-hidden="true"><span class="pl-loading-spinner"></span><span class="pl-loading-label">読み込み中…</span></span>' +
         '</article>';
       }).join("");
     }
