@@ -191,11 +191,13 @@
       .pl-card{
         border:1.5px solid var(--line);border-radius:14px;
         padding:8px;background:var(--bg);cursor:pointer;
-        overflow:hidden;transition:background .18s ease,border-color .18s ease,box-shadow .18s ease,opacity .18s ease;
+        overflow:hidden;transition:border-color .12s ease,background-color .12s ease;
+        touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
       }
-      .pl-card.off{opacity:.62;filter:saturate(.45)}
+      .pl-card.off{opacity:.68}
+      .pl-card.off .pl-thumb{opacity:.75}
       .pl-card.on{
-        opacity:1;filter:none;
+        opacity:1;
         border-color:var(--red);
         background:color-mix(in srgb, var(--red) 10%, var(--surface));
         box-shadow:0 4px 16px color-mix(in srgb, var(--red) 24%, transparent);
@@ -1429,6 +1431,75 @@
   }
 
   /* ---------- rendering: playlists ---------- */
+  // プレイリストごとの合計秒数・長さ不明数をキャッシュする（選択のたびに全曲を走査しない）
+  function plTotals(pl){
+    var tracks = pl.tracks || [];
+    if(pl._totalsCache && pl._totalsRef === tracks && pl._totalsLen === tracks.length) return pl._totalsCache;
+    var sec = 0, unknown = 0;
+    for(var i = 0; i < tracks.length; i++){ sec += trackSec(tracks[i]); if(trackUnknown(tracks[i])) unknown++; }
+    var c = { sec: sec, unknown: unknown };
+    pl._totalsCache = c; pl._totalsRef = tracks; pl._totalsLen = tracks.length;
+    return c;
+  }
+  function plThumbUrl(pl){
+    if(pl.thumb) return pl.thumb;
+    if(pl.tracksLoaded !== false){
+      for(var ti = 0; ti < pl.tracks.length; ti++){
+        if(pl.tracks[ti].videoId) return "https://i.ytimg.com/vi/" + pl.tracks[ti].videoId + "/mqdefault.jpg";
+      }
+    }
+    return "";
+  }
+  function updateSelectAllRow(){
+    var sar = $("selectAllRow");
+    if(sar) sar.hidden = !(state.playlists.length > 1 && state.playlists.some(function(p){ return !p.included; }));
+  }
+  // 選択切り替え用の軽量更新：タップした1枚だけを書き換え、全カードの再描画や画像の作り直しをしない
+  function applyPlaylistCard(pl){
+    var box = $("playlistList");
+    if(!box) return false;
+    var el = box.querySelector('[data-toggle-pl="' + pl.id + '"]');
+    if(!el) return false;
+    el.classList.toggle("on", !!pl.included);
+    el.classList.toggle("off", !pl.included);
+    el.classList.toggle("loading", !!pl.loading);
+    el.setAttribute("aria-pressed", pl.included ? "true" : "false");
+    el.setAttribute("aria-label", pl.name + (pl.included ? "（選択中）" : "（未選択）"));
+    var check = el.querySelector(".pl-check");
+    if(check) check.textContent = pl.included ? "✓" : "";
+    var loaded = pl.tracksLoaded !== false;
+    var count = loaded ? pl.tracks.length : (pl.count || 0);
+    var b = el.querySelector(".pl-stat b");
+    if(b && b.textContent !== String(count)) b.textContent = count;
+    // 読み込み完了でサムネイルが判明したときだけ、そのカードの画像を差し替える
+    var thumb = plThumbUrl(pl);
+    if(thumb){
+      var img = el.querySelector("img.pl-thumb");
+      if(img){ if(img.getAttribute("src") !== thumb) img.setAttribute("src", thumb); }
+      else {
+        var ph = el.querySelector(".pl-thumb-ph");
+        if(ph){
+          var ni = document.createElement("img");
+          ni.className = "pl-thumb"; ni.alt = ""; ni.loading = "lazy"; ni.decoding = "async"; ni.src = thumb;
+          ph.replaceWith(ni);
+        }
+      }
+    }
+    return true;
+  }
+  function updatePlaylistCard(pl){
+    if(!applyPlaylistCard(pl)) return false;
+    updateSelectAllRow();
+    renderStats();
+    return true;
+  }
+  function syncPlaylistCards(){
+    var ok = state.playlists.length > 0;
+    state.playlists.forEach(function(pl){ if(!applyPlaylistCard(pl)) ok = false; });
+    if(!ok){ renderPlaylists(); return; }
+    updateSelectAllRow();
+    renderStats();
+  }
   function renderPlaylists(){
     var box = $("playlistList");
     if(!state.playlists.length){
@@ -1437,14 +1508,9 @@
       box.innerHTML = state.playlists.map(function(pl){
         var loaded = pl.tracksLoaded !== false;
         var count = loaded ? pl.tracks.length : (pl.count || 0);
-        var thumb = pl.thumb || "";
-        if(!thumb && loaded){
-          for(var ti = 0; ti < pl.tracks.length; ti++){
-            if(pl.tracks[ti].videoId){ thumb = "https://i.ytimg.com/vi/" + pl.tracks[ti].videoId + "/mqdefault.jpg"; break; }
-          }
-        }
+        var thumb = plThumbUrl(pl);
         var thumbHtml = thumb
-          ? '<img class="pl-thumb" src="' + esc(thumb) + '" alt="" loading="lazy" />'
+          ? '<img class="pl-thumb" src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async" />'
           : '<span class="pl-thumb pl-thumb-ph" aria-hidden="true">♪</span>';
         var countHtml = '<div class="pl-stats"><span class="pl-stat"><b>' + count + '</b><small>曲</small></span></div>';
         return '<article class="pl-card ' + (pl.included ? "on" : "off") + (pl.loading ? " loading" : "") + '" data-toggle-pl="' + pl.id + '" role="button" tabindex="0" aria-pressed="' + (pl.included ? "true" : "false") + '" title="タップで選択／解除" aria-label="' + esc(pl.name) + (pl.included ? "（選択中）" : "（未選択）") + '">' +
@@ -1455,16 +1521,15 @@
         '</article>';
       }).join("");
     }
-    var sar = $("selectAllRow");
-    if(sar) sar.hidden = !(state.playlists.length > 1 && state.playlists.some(function(p){ return !p.included; }));
+    updateSelectAllRow();
     renderStats();
   }
   function selectedPlaylists(){ return state.playlists.filter(function(p){ return p.included && p.tracksLoaded !== false && p.tracks.length; }); }
   function renderStats(){
     var sel = selectedPlaylists();
     var tracks = sel.reduce(function(a,p){return a+p.tracks.length;},0);
-    var sec = sel.reduce(function(a,p){return a+plSec(p);},0);
-    var unknown = sel.reduce(function(a,p){return a+plUnknown(p);},0);
+    var sec = sel.reduce(function(a,p){return a+plTotals(p).sec;},0);
+    var unknown = sel.reduce(function(a,p){return a+plTotals(p).unknown;},0);
     $("statPlaylists").textContent = state.playlists.filter(function(p){ return p.included; }).length;
     $("statTracks").textContent = tracks + " 曲";
     // 合計は「長さが分かる曲だけ」の合計。不明な曲があるときはその旨が分かる表記にする
@@ -1929,7 +1994,7 @@
   function loadPlaylistTracks(pl, done, silent){
     if(pl.tracksLoaded !== false || pl.loading){ if(done) done(); return; }
     pl.loading = true;
-    renderPlaylists();
+    if(!updatePlaylistCard(pl)) renderPlaylists();
     ensureToken(READ_SCOPE, function(){
       var tracks = [], ids = [];
       function page(token){
@@ -1967,7 +2032,7 @@
         if(!tracks.length){
           pl.included = false;
           persistSelection();
-          renderPlaylists();
+          if(!updatePlaylistCard(pl)) renderPlaylists();
           if(!silent) showStatus("「" + pl.name + "」に曲がありませんでした");
           if(done) done(); return;
         }
@@ -1975,15 +2040,16 @@
         pl.tracksLoaded = true;
         pl.count = tracks.length;
         pl.included = true;
+        pl._totalsCache = null;
         persistSelection();
-        renderPlaylists();
+        if(!updatePlaylistCard(pl)) renderPlaylists();
         if(!silent) showStatus("「" + pl.name + "」を選択しました（" + tracks.length + " 曲）");
         if(done) done();
       }).catch(function(err){
         pl.loading = false;
         pl.included = false;
         persistSelection();
-        renderPlaylists();
+        if(!updatePlaylistCard(pl)) renderPlaylists();
         showStatus(err.message || "曲の読み込みに失敗しました");
         if(done) done();
       });
@@ -2058,7 +2124,7 @@
       else { p.included = true; }
     });
     persistSelection();
-    renderPlaylists();
+    syncPlaylistCards();
     if(needLoad.length) loadSequential(needLoad, 0, true);
     else showStatus("すべて選択しました");
   });
@@ -2356,7 +2422,7 @@
       }
       target.included = !target.included;
       persistSelection();
-      renderPlaylists();
+      if(!updatePlaylistCard(target)) renderPlaylists();
     }
     if(t.hasAttribute("data-del-pl")){
       var delId = +t.getAttribute("data-del-pl");
@@ -2367,7 +2433,7 @@
     if(t.hasAttribute("data-del-track")){
       var parts = t.getAttribute("data-del-track").split(":");
       var pl = state.playlists.find(function(p){ return p.id === +parts[0]; });
-      if(pl){ pl.tracks.splice(+parts[1],1); renderPlaylists(); }
+      if(pl){ pl.tracks.splice(+parts[1],1); pl._totalsCache = null; if(!updatePlaylistCard(pl)) renderPlaylists(); }
     }
     if(t.hasAttribute("data-del-result")){
       removeResultTrack(+t.getAttribute("data-del-result"));
