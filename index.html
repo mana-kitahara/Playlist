@@ -552,9 +552,6 @@
           <h2 id="gateH">YouTubeでログイン</h2>
           <div class="inline-status" id="inlineStatusGate" role="status" aria-live="polite" hidden></div>
 
-          <label class="f" for="gateClientIdInput">クライアントID（初回だけ）</label>
-          <input type="text" id="gateClientIdInput" placeholder="ここに貼り付け" autocomplete="off" autocapitalize="none" spellcheck="false" />
-          <p class="hint">ログインは Chrome で開いたときに動きます。</p>
           <button class="btn primary gate-login-btn" id="gateLoginBtn" type="button">
             <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#fff"/><path d="M10 8.5v7l6-3.5-6-3.5z" fill="#e62117"/></svg>
             YouTubeアカウントでログイン
@@ -1305,7 +1302,7 @@
   }
 
   /* ---------- YouTube ログイン連携の状態 ---------- */
-  var LS_KEY = "ytmixer_client_id";
+  var EMBEDDED_CLIENT_ID = "913962917158-jcq6scojs113gge6mqep3b9hgiviuegg.apps.googleusercontent.com";
   /* ---------- 前回の選択を覚える（プレイリストのID／名前 → 選択状態） ---------- */
   var LS_SEL_KEY = "ytmixer_selection";
   var savedSel = {};
@@ -1341,7 +1338,7 @@
   var READ_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
   var WRITE_SCOPE = "https://www.googleapis.com/auth/youtube";
   var auth = {
-    clientId: "",
+    clientId: EMBEDDED_CLIENT_ID,
     token: null,        // アクセストークン（メモリ内のみ・保存しない）
     scope: "",          // 付与済みスコープ
     tokenClient: null,
@@ -1803,7 +1800,7 @@
     window.scrollTo(0, 0);
   }
   function requestToken(scope, onOk){
-    if(!auth.clientId){ showStatus("先にクライアントIDを入力してください"); var cidEl = $("gateClientIdInput"); if(cidEl) cidEl.focus(); return; }
+    if(!auth.clientId){ showStatus("ログインの準備ができていません"); return; }
     if(!gisReady()){ showStatus("Googleログインの読み込み中です。数秒待ってからもう一度押してください"); return; }
     auth.pending = { scope: scope, onOk: onOk };
     // スコープごとにクライアントを作り直す（読み取り用／保存用で許可が違うため）
@@ -2175,24 +2172,9 @@
   $("saveToAccountBtn").addEventListener("click", saveResultToAccount);
 
   /* ---------- ログインまわりのイベント ---------- */
-  function syncClientId(value, exceptEl){
-    auth.clientId = value;
-    // クライアントIDの入力欄は初回ログイン画面だけ。保存済みの値は裏側でそのまま使う
-    [$("gateClientIdInput")].forEach(function(el){
-      if(el && el !== exceptEl) el.value = value;
-    });
-    try{ localStorage.setItem(LS_KEY, value); }catch(e){ /* 保存できなくても動作は続行 */ }
-  }
-  function startLogin(inputEl){
-    var v = inputEl.value.trim();
-    if(!v){ showStatus("クライアントIDを入力してください"); inputEl.focus(); return; }
-    if(!/\.apps\.googleusercontent\.com$/.test(v)){ showStatus("クライアントIDの形式が違うようです（末尾は .apps.googleusercontent.com）"); inputEl.focus(); return; }
-    syncClientId(v, inputEl);
+  function startLogin(){
     requestToken(READ_SCOPE, loadMyPlaylists);
   }
-  try{ auth.clientId = localStorage.getItem(LS_KEY) || ""; }catch(e){ auth.clientId = ""; }
-  if(auth.clientId){ $("gateClientIdInput").value = auth.clientId; }
-  $("gateClientIdInput").addEventListener("change", function(){ syncClientId($("gateClientIdInput").value.trim(), $("gateClientIdInput")); });
   /* ヘッダーの歯車：設定パネルの開閉 */
   $("settingsBtn").addEventListener("click", function(){
     var panel = $("settingsPanel");
@@ -2202,7 +2184,7 @@
     if(open) window.scrollTo(0, 0);
   });
   $("settingsReloadBtn").addEventListener("click", function(){ ensureToken(READ_SCOPE, loadMyPlaylists); });
-  $("gateLoginBtn").addEventListener("click", function(){ startLogin($("gateClientIdInput")); });
+  $("gateLoginBtn").addEventListener("click", function(){ startLogin(); });
   $("guestBtn").addEventListener("click", function(){
     setBadge(false, "ゲスト利用中");
     enterApp();
