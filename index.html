@@ -1999,6 +1999,7 @@
     if(bar.hidden) return;
     if(activeGroupFilter !== "all" && activeGroupFilter !== "none" && !currentFilterGroup()) activeGroupFilter = "all";
     var html = '<button class="g-chip' + (activeGroupFilter === "all" ? " on" : "") + '" type="button" data-gfilter="all">すべて</button>';
+    html += '<button class="g-chip' + (activeGroupFilter === "none" ? " on" : "") + '" type="button" data-gfilter="none">未分類</button>';
     groupsState.list.forEach(function(g){
       html += '<button class="g-chip' + (activeGroupFilter === g.id ? " on" : "") + '" type="button" data-gfilter="' + esc(g.id) + '">' + esc(g.name) + '</button>';
     });
@@ -2541,7 +2542,9 @@
     } else if(!nonHiddenPlaylists().length){
       box.innerHTML = '<div class="empty"><b>表示できるプレイリストがありません</b>すべて非表示中です。下の「非表示中」から戻せます。</div>';
     } else if(!visible.length){
-      box.innerHTML = '<div class="empty"><b>このフォルダはまだ空です</b>カードを長押しして「フォルダへ」から入れられます。</div>';
+      box.innerHTML = activeGroupFilter === "none"
+        ? '<div class="empty"><b>未分類のプレイリストはありません</b>すべてのプレイリストがフォルダに入っています。</div>'
+        : '<div class="empty"><b>このフォルダはまだ空です</b>カードを長押しして「フォルダへ」から入れられます。</div>';
     } else {
       box.innerHTML = visible.map(function(pl){
         var loaded = pl.tracksLoaded !== false;
