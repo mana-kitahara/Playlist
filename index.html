@@ -565,7 +565,7 @@
         padding:10px 14px;font-size:13px;font-weight:700;line-height:1.55;margin-top:12px;
       }
 
-      /* サイト内プレイヤー（YouTube Music風：16:9アートワーク＋左寄せ曲情報＋シークバー＋操作列）／再生画面は1画面に収まるよう高さ基準で抑える */
+      /* サイト内プレイヤー（YouTube Music風：アートワーク＋左寄せ曲情報＋シークバー＋操作列）／アートワークは画面の残り高さに合わせて拡大し、再生画面が1画面に収まるようビューポート高さ基準で上限を設ける */
       body.on-play .wrap{padding-bottom:16px}
       body.on-play footer{margin-top:10px}
       body.on-play .hero{padding-top:6px}
@@ -573,8 +573,12 @@
       #viewPlay{margin-top:10px}
       #viewPlay .card{padding:14px 8px 16px;margin-bottom:10px}
       #viewPlay .card .sub{margin-bottom:6px}
-      .player-section{margin:0 auto;max-width:580px;border:0;border-radius:0;background:transparent;padding:4px 0 2px}
-      .artwork-wrap{position:relative;width:100%;margin:0 auto;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--surface)}
+      .player-section{margin:0 auto;max-width:640px;border:0;border-radius:0;background:transparent;padding:4px 0 2px}
+      /* アートワークの高さ：基本は16:9。ただし画面（ビューポート）に縦の余裕があるときは、その分だけ縦に伸ばして大きくする。
+         上限は「画面の高さ − 再生画面の他の要素（ヘッダー・ステップ・曲名・シークバー・操作ボタン・曲数表示・曲一覧の見出し等）の合計」
+         を目安にした dvh 基準で、再生画面全体が1画面に収まりスクロールが発生しない範囲に収める。
+         画面が低いときは下限（190px）までで止め、それ以上は小さくしない */
+      .artwork-wrap{position:relative;width:100%;margin:0 auto;aspect-ratio:16/9;height:clamp(190px, calc(100vh - 590px), 470px);height:clamp(190px, calc(100dvh - 590px), 470px);border-radius:16px;overflow:hidden;background:var(--surface)}
       .artwork-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;color:var(--muted)}
       .artwork-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
       /* アートワーク全面を描くキャンバス：黒地の上に、円周から外向きに伸びる細い棒（バー）の中だけジャケット画像を映し出す */
