@@ -409,6 +409,50 @@
         box-shadow:0 2px 10px rgba(0,0,0,.3);white-space:nowrap;cursor:pointer;
       }
       .pl-hide-btn:active{transform:scale(.96)}
+      /* 長押しオーバーレイの「グループへ」ボタン（非表示ボタンと並べて出す） */
+      .pl-group-btn{
+        background:var(--surface);color:var(--ink);border:1.5px solid var(--line);border-radius:999px;
+        padding:8px 16px;min-height:42px;font-size:13px;font-weight:900;line-height:1.35;letter-spacing:.02em;
+        box-shadow:0 2px 10px rgba(0,0,0,.3);white-space:nowrap;cursor:pointer;
+      }
+      .pl-group-btn:active{transform:scale(.96)}
+      /* グループのチップ行（グリッドの上・横スクロールで絞り込み） */
+      .group-bar{margin:0 0 10px}
+      .group-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 1px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+      .group-chips::-webkit-scrollbar{display:none}
+      .g-chip{
+        flex:none;min-height:34px;padding:5px 13px;border-radius:999px;
+        border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);
+        font-size:12.5px;font-weight:800;line-height:1.3;white-space:nowrap;cursor:pointer;
+      }
+      .g-chip:active{transform:scale(.96)}
+      .g-chip.on{background:var(--red);border-color:var(--red);color:var(--on-accent)}
+      .g-chip.new{background:transparent;border-style:dashed;color:var(--muted)}
+      /* グループ選択中だけ出す小さな管理ボタン（名前を変更／グループを削除） */
+      .group-manage{display:flex;gap:16px;margin-top:2px;padding:0 2px}
+      .g-text-btn{
+        background:none;border:0;padding:4px 2px;min-height:30px;cursor:pointer;
+        font-size:12px;font-weight:700;color:var(--muted);
+        text-decoration:underline;text-underline-offset:3px;
+      }
+      .g-text-btn.danger{color:var(--red)}
+      .g-text-btn:active{transform:scale(.97)}
+      /* グループ作成／名前変更のインライン入力行 */
+      .group-form{display:flex;gap:7px;margin-top:8px}
+      .group-form input{flex:1;min-width:0}
+      .group-form .btn{flex:none}
+      /* 振り分けパネル（チップ行の下にインラインで開く） */
+      .group-assign{margin-top:8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);padding:10px 12px}
+      .group-assign .ga-title{font-size:13px;font-weight:800;margin:0 0 8px;overflow-wrap:anywhere}
+      .group-assign .ga-opts{display:flex;flex-wrap:wrap;gap:6px}
+      .ga-opt{
+        min-height:36px;padding:5px 13px;border-radius:999px;cursor:pointer;
+        border:1px solid var(--line);background:var(--surface);color:var(--ink);
+        font-size:12.5px;font-weight:800;line-height:1.3;
+      }
+      .ga-opt:active{transform:scale(.96)}
+      .ga-opt.current{border-color:var(--red);background:var(--red-soft);color:var(--ink)}
+      .ga-opt.ga-cancel{background:transparent;color:var(--muted)}
       #selectAllRow .btn{width:100%}
       /* 見出し右側の「全選択／全解除」（小さなピル型ボタン2つを横並び） */
       .pl-head-actions{margin-left:auto;display:flex;gap:6px;flex:none;align-items:center}
@@ -724,6 +768,7 @@
         .pl-loading-label{font-size:10.5px;padding:3px 7px}
         .pl-hide-overlay{gap:6px;padding:4px}
         .pl-hide-btn{font-size:11.5px;padding:6px 12px;min-height:38px}
+        .pl-group-btn{font-size:11.5px;padding:6px 12px;min-height:38px}
         .pl-name{font-size:12.5px}
         .pl-head-btn{padding:5px 10px;font-size:12px;min-height:30px}
         .pl-head-actions{gap:5px}
@@ -871,6 +916,24 @@
 
           <section class="card" aria-labelledby="listH">
             <h2 id="listH"><span class="dot"></span>プレイリスト<span class="pl-head-actions" id="plHeadActions" hidden><button class="pl-head-btn" type="button" id="selectAllBtn">全選択</button><button class="pl-head-btn" type="button" id="deselectAllBtn">全解除</button></span></h2>
+            <div class="group-bar" id="groupBar" hidden>
+              <div class="group-chips" id="groupChips" aria-label="グループで絞り込み"></div>
+              <div class="group-manage" id="groupManage" hidden>
+                <button class="g-text-btn" type="button" id="groupRenameBtn">名前を変更</button>
+                <button class="g-text-btn danger" type="button" id="groupDeleteBtn">グループを削除</button>
+              </div>
+              <div class="group-form" id="groupCreateForm" hidden>
+                <input type="text" id="groupCreateInput" placeholder="グループ名" autocomplete="off" maxlength="30" aria-label="新しいグループ名" />
+                <button class="btn primary small" type="button" id="groupCreateBtn">作成</button>
+                <button class="btn small" type="button" id="groupCreateCancel">キャンセル</button>
+              </div>
+              <div class="group-form" id="groupRenameForm" hidden>
+                <input type="text" id="groupRenameInput" autocomplete="off" maxlength="30" aria-label="グループの新しい名前" />
+                <button class="btn primary small" type="button" id="groupRenameSave">変更</button>
+                <button class="btn small" type="button" id="groupRenameCancel">キャンセル</button>
+              </div>
+              <div class="group-assign" id="groupAssignPanel" hidden></div>
+            </div>
             <div id="playlistList"></div>
           </section>
 
@@ -1903,6 +1966,188 @@
         '<button class="hidden-restore-btn" type="button" data-unhide="' + esc(k) + '">戻す</button></div>';
     }).join("");
   }
+  /* ---------- プレイリストのグループ分け（フォルダ方式：1つのリストは1つのグループだけ。端末に保存して次回も引き継ぐ） ---------- */
+  var LS_GROUPS_KEY = "ytmixer_groups";
+  var groupsState = { list: [], assign: {} }; // list: [{id,name}] / assign: プレイリストキー → グループID
+  try{
+    var savedGroups = JSON.parse(localStorage.getItem(LS_GROUPS_KEY) || "null");
+    if(savedGroups && typeof savedGroups === "object"){
+      if(Array.isArray(savedGroups.list)){
+        groupsState.list = savedGroups.list.filter(function(g){ return g && typeof g.id === "string" && typeof g.name === "string"; });
+      }
+      if(savedGroups.assign && typeof savedGroups.assign === "object" && !Array.isArray(savedGroups.assign)) groupsState.assign = savedGroups.assign;
+    }
+  }catch(e){ groupsState = { list: [], assign: {} }; }
+  var activeGroupFilter = "all"; // "all"=すべて / "none"=未分類 / それ以外はグループID
+  var assignTargetId = null;     // 振り分けパネルの対象（プレイリストID）
+  function persistGroups(){
+    try{ localStorage.setItem(LS_GROUPS_KEY, JSON.stringify(groupsState)); }catch(e){ /* 保存できなくても動作は続行 */ }
+  }
+  function currentFilterGroup(){
+    if(activeGroupFilter === "all" || activeGroupFilter === "none") return null;
+    var found = null;
+    groupsState.list.forEach(function(g){ if(g.id === activeGroupFilter) found = g; });
+    return found;
+  }
+  function playlistGroupId(pl){
+    var g = groupsState.assign[plKey(pl)];
+    if(!g) return null;
+    var ok = false;
+    groupsState.list.forEach(function(x){ if(x.id === g) ok = true; });
+    return ok ? g : null; // 既に消えたグループへの振り分けは未分類として扱う
+  }
+  function nonHiddenPlaylists(){ return state.playlists.filter(function(p){ return !isHidden(p); }); }
+  // グリッドに表示するもの：非表示を除き、選択中のグループで絞り込む（選択状態そのものは全体で保持される）
+  function shownPlaylists(){
+    return state.playlists.filter(function(p){
+      if(isHidden(p)) return false;
+      if(activeGroupFilter === "all") return true;
+      var g = playlistGroupId(p);
+      return activeGroupFilter === "none" ? g === null : g === activeGroupFilter;
+    });
+  }
+  function renderGroupBar(){
+    var bar = $("groupBar");
+    if(!bar) return;
+    bar.hidden = !(state.playlists.length > 0 || groupsState.list.length > 0);
+    if(bar.hidden) return;
+    if(activeGroupFilter !== "all" && activeGroupFilter !== "none" && !currentFilterGroup()) activeGroupFilter = "all";
+    var html = '<button class="g-chip' + (activeGroupFilter === "all" ? " on" : "") + '" type="button" data-gfilter="all">すべて</button>' +
+      '<button class="g-chip' + (activeGroupFilter === "none" ? " on" : "") + '" type="button" data-gfilter="none">未分類</button>';
+    groupsState.list.forEach(function(g){
+      html += '<button class="g-chip' + (activeGroupFilter === g.id ? " on" : "") + '" type="button" data-gfilter="' + esc(g.id) + '">' + esc(g.name) + '</button>';
+    });
+    html += '<button class="g-chip new" type="button" data-gnew="1">＋新規</button>';
+    var chipsEl = $("groupChips");
+    if(chipsEl) chipsEl.innerHTML = html;
+    // グループを選んでいる間だけ、その下に小さく管理ボタンを出す（名前変更フォーム表示中は隠す）
+    var manage = $("groupManage");
+    if(manage){
+      var renameForm = $("groupRenameForm");
+      manage.hidden = !currentFilterGroup() || (renameForm && !renameForm.hidden);
+    }
+  }
+  function closeGroupForms(){
+    var cf = $("groupCreateForm"); if(cf) cf.hidden = true;
+    var rf = $("groupRenameForm"); if(rf) rf.hidden = true;
+  }
+  function createGroupFromInput(){
+    var inp = $("groupCreateInput");
+    var name = inp ? inp.value.trim() : "";
+    if(!name){ if(inp) inp.focus(); return; }
+    var g = { id: "g" + Date.now().toString(36) + nextId(), name: name };
+    groupsState.list.push(g);
+    persistGroups();
+    closeGroupForms();
+    activeGroupFilter = g.id; // 作ったグループをそのまま開く（振り分け先としてすぐ使える）
+    renderGroupBar();
+    renderPlaylists();
+  }
+  function saveGroupRename(){
+    var g = currentFilterGroup();
+    if(!g) return;
+    var inp = $("groupRenameInput");
+    var name = inp ? inp.value.trim() : "";
+    if(!name){ if(inp) inp.focus(); return; }
+    g.name = name;
+    persistGroups();
+    closeGroupForms();
+    renderGroupBar();
+    renderPlaylists();
+  }
+  /* ---------- 振り分けパネル（チップ行の下にインラインで開く。ポップアップは使わない） ---------- */
+  function openAssignPanel(pl){
+    assignTargetId = pl.id;
+    var panel = $("groupAssignPanel");
+    if(!panel) return;
+    var cur = playlistGroupId(pl);
+    var opts = '<button class="ga-opt' + (cur === null ? " current" : "") + '" type="button" data-gassign="none">未分類' + (cur === null ? " ✓" : "") + '</button>';
+    groupsState.list.forEach(function(g){
+      opts += '<button class="ga-opt' + (cur === g.id ? " current" : "") + '" type="button" data-gassign="' + esc(g.id) + '">' + esc(g.name) + (cur === g.id ? " ✓" : "") + '</button>';
+    });
+    panel.innerHTML = '<p class="ga-title">「' + esc(pl.name) + '」をどのグループへ？</p><div class="ga-opts">' + opts +
+      '<button class="ga-opt ga-cancel" type="button" data-gassign-cancel="1">キャンセル</button></div>';
+    panel.hidden = false;
+  }
+  function closeAssignPanel(){
+    assignTargetId = null;
+    var panel = $("groupAssignPanel");
+    if(panel){ panel.hidden = true; panel.innerHTML = ""; }
+  }
+  function assignPlaylistToGroup(pl, gid){
+    if(!gid || gid === "none") delete groupsState.assign[plKey(pl)];
+    else groupsState.assign[plKey(pl)] = gid;
+    persistGroups();
+    closeAssignPanel();
+    clearHideArm();
+    renderPlaylists();
+  }
+  (function bindGroupBar(){
+    var bar = $("groupBar");
+    if(!bar) return;
+    bar.addEventListener("click", function(e){
+      var chip = e.target.closest ? e.target.closest("[data-gfilter]") : null;
+      if(chip){
+        activeGroupFilter = chip.getAttribute("data-gfilter");
+        closeAssignPanel();
+        closeGroupForms();
+        renderGroupBar();
+        renderPlaylists();
+        return;
+      }
+      if(e.target.closest && e.target.closest("[data-gnew]")){
+        closeAssignPanel();
+        var rf = $("groupRenameForm"); if(rf) rf.hidden = true;
+        var f = $("groupCreateForm");
+        if(f){
+          f.hidden = false;
+          var inp = $("groupCreateInput");
+          if(inp){ inp.value = ""; inp.focus(); }
+        }
+        renderGroupBar();
+      }
+    });
+    var createBtn = $("groupCreateBtn");
+    if(createBtn) createBtn.addEventListener("click", createGroupFromInput);
+    var createCancel = $("groupCreateCancel");
+    if(createCancel) createCancel.addEventListener("click", function(){ closeGroupForms(); });
+    var createInput = $("groupCreateInput");
+    if(createInput) createInput.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); createGroupFromInput(); } });
+    var renameBtn = $("groupRenameBtn");
+    if(renameBtn) renameBtn.addEventListener("click", function(){
+      var g = currentFilterGroup();
+      if(!g) return;
+      closeAssignPanel();
+      var cf = $("groupCreateForm"); if(cf) cf.hidden = true;
+      var f = $("groupRenameForm");
+      if(f){
+        f.hidden = false;
+        var inp = $("groupRenameInput");
+        if(inp){ inp.value = g.name; inp.focus(); try{ inp.select(); }catch(err){} }
+      }
+      renderGroupBar();
+    });
+    var renameSave = $("groupRenameSave");
+    if(renameSave) renameSave.addEventListener("click", saveGroupRename);
+    var renameCancel = $("groupRenameCancel");
+    if(renameCancel) renameCancel.addEventListener("click", function(){ closeGroupForms(); renderGroupBar(); });
+    var renameInput = $("groupRenameInput");
+    if(renameInput) renameInput.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); saveGroupRename(); } });
+    var deleteBtn = $("groupDeleteBtn");
+    if(deleteBtn) deleteBtn.addEventListener("click", function(){
+      var g = currentFilterGroup();
+      if(!g) return;
+      // グループを消してもプレイリスト自体は消さず、振り分けだけ外れて未分類に戻る（確認は出さない）
+      groupsState.list = groupsState.list.filter(function(x){ return x.id !== g.id; });
+      Object.keys(groupsState.assign).forEach(function(k){ if(groupsState.assign[k] === g.id) delete groupsState.assign[k]; });
+      persistGroups();
+      activeGroupFilter = "all";
+      closeAssignPanel();
+      closeGroupForms();
+      renderGroupBar();
+      renderPlaylists();
+    });
+  })();
   /* ---------- 前回のミックス方法を覚える（並び順＋重複除去のオン／オフ） ---------- */
   var LS_MIX_KEY = "ytmixer_mix_settings";
   function persistMixSettings(){
@@ -2194,7 +2439,7 @@
     }
     return "";
   }
-  function visiblePlaylists(){ return state.playlists.filter(function(p){ return !isHidden(p); }); }
+  function visiblePlaylists(){ return shownPlaylists(); }
   function updateSelectAllRow(){
     var actions = $("plHeadActions");
     if(!actions) return;
@@ -2219,11 +2464,20 @@
     el.classList.toggle("off", !pl.included);
     el.classList.toggle("loading", !!pl.loading);
     el.classList.toggle("hide-armed", hideArmedId === pl.id);
-    if(hideArmedId === pl.id && !el.querySelector(".pl-hide-overlay")){
-      var hov = document.createElement("span");
-      hov.className = "pl-hide-overlay";
-      hov.innerHTML = '<button class="pl-hide-btn" type="button" data-hide-pl="' + pl.id + '">非表示にする</button>';
-      el.appendChild(hov);
+    if(hideArmedId === pl.id){
+      var hov = el.querySelector(".pl-hide-overlay");
+      if(!hov){
+        hov = document.createElement("span");
+        hov.className = "pl-hide-overlay";
+        hov.innerHTML = '<button class="pl-hide-btn" type="button" data-hide-pl="' + pl.id + '">非表示にする</button><button class="pl-group-btn" type="button" data-group-pl="' + pl.id + '">グループへ</button>';
+        el.appendChild(hov);
+      } else if(!hov.querySelector("[data-group-pl]")){
+        var gb = document.createElement("button");
+        gb.className = "pl-group-btn"; gb.type = "button";
+        gb.setAttribute("data-group-pl", String(pl.id));
+        gb.textContent = "グループへ";
+        hov.appendChild(gb);
+      }
     }
     el.setAttribute("aria-pressed", pl.included ? "true" : "false");
     if(pl.loading){
@@ -2269,19 +2523,24 @@
     return true;
   }
   function syncPlaylistCards(){
-    var ok = state.playlists.length > 0;
-    state.playlists.forEach(function(pl){ if(!applyPlaylistCard(pl)) ok = false; });
+    var ok = true;
+    shownPlaylists().forEach(function(pl){ if(!applyPlaylistCard(pl)) ok = false; });
     if(!ok){ renderPlaylists(); return; }
     updateSelectAllRow();
     renderStats();
   }
   function renderPlaylists(){
+    renderGroupBar();
     var box = $("playlistList");
     var visible = visiblePlaylists();
     if(!state.playlists.length){
       box.innerHTML = '<div class="empty"><b>まだプレイリストがありません</b>ログインするとあなたのプレイリストがここに並びます。<br>下の「プレイリストを手動で追加」から手で追加もできます。</div>';
-    } else if(!visible.length){
+    } else if(!nonHiddenPlaylists().length){
       box.innerHTML = '<div class="empty"><b>表示できるプレイリストがありません</b>すべて非表示中です。下の「非表示中」から戻せます。</div>';
+    } else if(!visible.length){
+      box.innerHTML = activeGroupFilter === "none"
+        ? '<div class="empty"><b>未分類のプレイリストはありません</b>すべてグループに入っています。</div>'
+        : '<div class="empty"><b>このグループはまだ空です</b>カードを長押しして「グループへ」から入れられます。</div>';
     } else {
       box.innerHTML = visible.map(function(pl){
         var loaded = pl.tracksLoaded !== false;
@@ -2297,7 +2556,7 @@
             '<span class="pl-check" aria-hidden="true">' + (pl.included ? "✓" : "") + '</span></span>' +
           '<div class="pl-meta"><div class="pl-name">' + esc(pl.name) + '</div>' + countHtml + '</div>' +
           '<span class="pl-loading-overlay" aria-hidden="true"><span class="pl-loading-spinner"></span><span class="pl-loading-label">読み込み中…</span></span>' +
-          '<span class="pl-hide-overlay"><button class="pl-hide-btn" type="button" data-hide-pl="' + pl.id + '">非表示にする</button></span>' +
+          '<span class="pl-hide-overlay"><button class="pl-hide-btn" type="button" data-hide-pl="' + pl.id + '">非表示にする</button><button class="pl-group-btn" type="button" data-group-pl="' + pl.id + '">グループへ</button></span>' +
         '</article>';
       }).join("");
     }
@@ -3011,9 +3270,9 @@
     addManualPlaylist(name, tracks);
   });
 
-  /* 全選択：表示中のものをまとめて選ぶ（非表示中のものは対象にしない。未読み込みのYouTubeリストは曲を読み込みながら） */
+  /* 全選択：表示中（グループで絞り込んだ後）のものをまとめて選ぶ（非表示中のものは対象にしない。未読み込みのYouTubeリストは曲を読み込みながら） */
   $("selectAllBtn").addEventListener("click", function(){
-    var rest = state.playlists.filter(function(p){ return !p.included && !isHidden(p); });
+    var rest = shownPlaylists().filter(function(p){ return !p.included; });
     if(!rest.length){ return; }
     var needLoad = [];
     rest.forEach(function(p){
@@ -3030,10 +3289,10 @@
     if(needLoad.length) loadSequential(needLoad, 0, true);
   });
 
-  /* 全解除：すべての選択を外す（読み込み中のものは、読み終わっても選択しない） */
+  /* 全解除：表示中（グループで絞り込んだ後）の選択を外す（読み込み中のものは、読み終わっても選択しない） */
   $("deselectAllBtn").addEventListener("click", function(){
     var changed = false;
-    state.playlists.forEach(function(p){
+    shownPlaylists().forEach(function(p){
       if(p.loading){ if(!p._deselectOnLoad){ p._deselectOnLoad = true; changed = true; } }
       else if(p.included){ p.included = false; changed = true; }
     });
@@ -3196,7 +3455,8 @@
   function deletePlaylistImmediately(pl){
     if(!pl) return;
     var id2 = pl.id;
-    state.playlists.forEach(function(p){ if(p.id===id2) delete savedSel[plKey(p)]; });
+    state.playlists.forEach(function(p){ if(p.id===id2){ delete savedSel[plKey(p)]; delete groupsState.assign[plKey(p)]; } });
+    persistGroups();
     state.playlists = state.playlists.filter(function(p){ return p.id!==id2; });
     persistSelection();
     renderPlaylists(); showStatus("プレイリストを削除しました");
@@ -3327,7 +3587,7 @@
     if(!plBox) return;
     plBox.addEventListener("pointerdown", function(e){
       if(e.button != null && e.button > 0) return;
-      if(e.target.closest && e.target.closest("[data-hide-pl]")) return; // 「非表示にする」ボタンの上では始めない（タップで非表示にする）
+      if(e.target.closest && e.target.closest("[data-hide-pl],[data-group-pl]")) return; // カード上のボタン（非表示にする／グループへ）の上では始めない（タップでその操作をする）
       var card = e.target.closest ? e.target.closest("[data-toggle-pl]") : null;
       // ボタン表示中の扱い：そのカード自体へのタップはボタンを消すだけに使い、他のカードへのタップはボタンを消して通常操作を続ける
       if(hideArmedId !== null){
@@ -3377,6 +3637,21 @@
       if(hTarget) hidePlaylist(hTarget);
       return;
     }
+    var gp = e.target.closest ? e.target.closest("[data-group-pl]") : null;
+    if(gp){
+      var gTarget = null;
+      state.playlists.forEach(function(p){ if(p.id === +gp.getAttribute("data-group-pl")) gTarget = p; });
+      if(gTarget) openAssignPanel(gTarget);
+      return;
+    }
+    var ga = e.target.closest ? e.target.closest("[data-gassign]") : null;
+    if(ga){
+      var aTarget = null;
+      state.playlists.forEach(function(p){ if(p.id === assignTargetId) aTarget = p; });
+      if(aTarget) assignPlaylistToGroup(aTarget, ga.getAttribute("data-gassign"));
+      return;
+    }
+    if(e.target.closest && e.target.closest("[data-gassign-cancel]")){ closeAssignPanel(); return; }
     var uh = e.target.closest ? e.target.closest("[data-unhide]") : null;
     if(uh){ unhidePlaylist(uh.getAttribute("data-unhide")); return; }
     var t = e.target.closest ? e.target.closest("[data-toggle-pl],[data-del-pl],[data-del-track],[data-del-result]") : null;
