@@ -314,7 +314,7 @@
         border:1.5px solid var(--line);border-radius:14px;
         padding:8px;background:var(--bg);cursor:pointer;
         overflow:hidden;transition:border-color .12s ease,background-color .12s ease,transform .08s ease;
-        touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;
+        touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
       }
       .pl-card:active{transform:scale(.97)}
       .pl-card.off{opacity:.68}
@@ -404,6 +404,24 @@
       /* 選択時のパーティクル（テーマ色の小さな星✦がカード上部で控えめに瞬く・タップ操作は妨げない） */
       .particle-layer{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden}
       .particle-dot{position:fixed;pointer-events:none;will-change:transform,opacity;clip-path:polygon(50% 0%,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0% 50%,37% 37%)}
+      /* 非表示中のプレイリスト（グリッド下の収納式の行：開くと名前と「戻す」ボタン） */
+      .hidden-fold{padding:0;overflow:hidden}
+      .hidden-fold>summary{
+        cursor:pointer;list-style:none;display:flex;align-items:center;gap:9px;
+        padding:13px 18px;font-weight:900;font-size:14.5px;min-height:48px;
+      }
+      .hidden-fold>summary::-webkit-details-marker{display:none}
+      .hidden-fold>summary .dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex:none}
+      .hidden-fold>summary .chev{margin-left:auto;flex:none;width:30px;height:30px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted);transition:transform .18s ease}
+      .hidden-fold[open]>summary .chev{transform:rotate(180deg)}
+      .hidden-row{display:flex;align-items:center;gap:10px;padding:8px 18px;border-top:1px solid var(--line)}
+      .hidden-name{flex:1;min-width:0;font-size:13.5px;font-weight:700;overflow-wrap:anywhere}
+      .hidden-restore-btn{
+        min-height:36px;padding:5px 14px;border-radius:999px;flex:none;
+        border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+        font-size:12.5px;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer;
+      }
+      .hidden-restore-btn:active{transform:scale(.97)}
 
       /* mix settings */
       .seg{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -835,6 +853,11 @@
             <h2 id="listH"><span class="dot"></span>プレイリスト<span class="pl-head-actions" id="plHeadActions" hidden><button class="pl-head-btn" type="button" id="selectAllBtn">全選択</button><button class="pl-head-btn" type="button" id="deselectAllBtn">全解除</button></span></h2>
             <div id="playlistList"></div>
           </section>
+
+          <details class="card hidden-fold" id="hiddenFold" hidden>
+            <summary><span class="dot"></span>非表示中 <span id="hiddenCount">0</span>件<span class="chev" aria-hidden="true">▾</span></summary>
+            <div id="hiddenList"></div>
+          </details>
 
           <details class="card manual-add" id="manualAdd">
             <summary id="addH"><span class="dot"></span>プレイリストを手動で追加<span class="ma-note">タップで開く</span><span class="chev" aria-hidden="true">▾</span></summary>
@@ -1797,6 +1820,48 @@
     state.playlists.forEach(function(p){ savedSel[plKey(p)] = !!p.included; });
     try{ localStorage.setItem(LS_SEL_KEY, JSON.stringify(savedSel)); }catch(e){ /* 保存できなくても動作は続行 */ }
   }
+  /* ---------- 非表示にしたプレイリストを覚える（プレイリストID／キー → 名前。端末に保存して次回も引き継ぐ） ---------- */
+  var LS_HIDDEN_KEY = "ytmixer_hidden";
+  var hiddenMap = {};
+  try{ hiddenMap = JSON.parse(localStorage.getItem(LS_HIDDEN_KEY) || "{}") || {}; }catch(e){ hiddenMap = {}; }
+  if(!hiddenMap || typeof hiddenMap !== "object") hiddenMap = {};
+  function persistHidden(){
+    try{ localStorage.setItem(LS_HIDDEN_KEY, JSON.stringify(hiddenMap)); }catch(e){ /* 保存できなくても動作は続行 */ }
+  }
+  function isHidden(pl){ return Object.prototype.hasOwnProperty.call(hiddenMap, plKey(pl)); }
+  function isHiddenKey(key){ return Object.prototype.hasOwnProperty.call(hiddenMap, key); }
+  // 長押しで即座に非表示にする（確認は出さない）。選択中だったものは選択も外す
+  function hidePlaylist(pl){
+    hiddenMap[plKey(pl)] = pl.name;
+    persistHidden();
+    if(pl.loading) pl._deselectOnLoad = true; // 読み込み中なら、読み終わっても選択しない
+    pl.included = false;
+    persistSelection();
+    renderPlaylists();
+    renderHiddenList();
+  }
+  function unhidePlaylist(key){
+    if(!isHiddenKey(key)) return;
+    delete hiddenMap[key];
+    persistHidden();
+    renderPlaylists();
+    renderHiddenList();
+  }
+  // 「非表示中 ○件」の収納行：非表示が0件のときは行自体を出さない
+  function renderHiddenList(){
+    var fold = $("hiddenFold");
+    if(!fold) return;
+    var keys = Object.keys(hiddenMap);
+    fold.hidden = keys.length === 0;
+    var countEl = $("hiddenCount");
+    if(countEl) countEl.textContent = keys.length;
+    var list = $("hiddenList");
+    if(!list) return;
+    list.innerHTML = keys.map(function(k){
+      return '<div class="hidden-row"><span class="hidden-name">' + esc(hiddenMap[k] || "") + '</span>' +
+        '<button class="hidden-restore-btn" type="button" data-unhide="' + esc(k) + '">戻す</button></div>';
+    }).join("");
+  }
   /* ---------- 前回のミックス方法を覚える（並び順＋重複除去のオン／オフ） ---------- */
   var LS_MIX_KEY = "ytmixer_mix_settings";
   function persistMixSettings(){
@@ -2088,16 +2153,18 @@
     }
     return "";
   }
+  function visiblePlaylists(){ return state.playlists.filter(function(p){ return !isHidden(p); }); }
   function updateSelectAllRow(){
     var actions = $("plHeadActions");
     if(!actions) return;
-    var has = state.playlists.length > 0;
+    var visible = visiblePlaylists();
+    var has = visible.length > 0;
     actions.hidden = !has;
     if(!has) return;
     var selBtn = $("selectAllBtn");
     var deselBtn = $("deselectAllBtn");
-    var hasUnselected = state.playlists.some(function(p){ return !p.included && !p.loading; });
-    var hasSelectedOrLoading = state.playlists.some(function(p){ return p.included || p.loading; });
+    var hasUnselected = visible.some(function(p){ return !p.included && !p.loading; });
+    var hasSelectedOrLoading = visible.some(function(p){ return p.included || p.loading; });
     if(selBtn) selBtn.disabled = !hasUnselected;
     if(deselBtn) deselBtn.disabled = !hasSelectedOrLoading;
   }
@@ -2162,10 +2229,13 @@
   }
   function renderPlaylists(){
     var box = $("playlistList");
+    var visible = visiblePlaylists();
     if(!state.playlists.length){
       box.innerHTML = '<div class="empty"><b>まだプレイリストがありません</b>ログインするとあなたのプレイリストがここに並びます。<br>下の「プレイリストを手動で追加」から手で追加もできます。</div>';
+    } else if(!visible.length){
+      box.innerHTML = '<div class="empty"><b>表示できるプレイリストがありません</b>すべて非表示中です。下の「非表示中」から戻せます。</div>';
     } else {
-      box.innerHTML = state.playlists.map(function(pl){
+      box.innerHTML = visible.map(function(pl){
         var loaded = pl.tracksLoaded !== false;
         var count = loaded ? pl.tracks.length : (pl.count || 0);
         var thumb = plThumbUrl(pl);
@@ -2628,23 +2698,28 @@
     // 曲の中身は「選択されたとき」に初めて読み込む（取り込みという段階はなし）。
     var toLoad = [];
     auth.myPlaylists.forEach(function(p){
+      // 非表示中のものは、保存してある表示名を最新のタイトルに合わせておく
+      if(isHiddenKey(p.id)) hiddenMap[p.id] = p.title;
       var existing = null;
       state.playlists.forEach(function(pl){ if(pl.ytId === p.id) existing = pl; });
       if(existing){
         existing.name = p.title; existing.count = p.count; existing.thumb = p.thumb || existing.thumb || "";
+        if(isHidden(existing)) existing.included = false;
         if(existing.included && existing.tracksLoaded === false && !existing.loading) toLoad.push(existing);
       } else {
         var entry = {
           id: nextId(), name: p.title, key: p.id, ytId: p.id, thumb: p.thumb || "",
           count: p.count, tracks: [], tracksLoaded: false, loading: false,
-          included: restoredIncluded(p.id, false),
+          included: !isHiddenKey(p.id) && restoredIncluded(p.id, false),
           color: ACCENT_COLOR
         };
         state.playlists.push(entry);
         if(entry.included) toLoad.push(entry);
       }
     });
+    persistHidden();
     renderPlaylists();
+    renderHiddenList();
     // 前回選んでいたものは、曲を読み込んで選択状態を復元する
     loadSequential(toLoad, 0, true);
   }
@@ -2704,6 +2779,8 @@
         // 読み込み中に「全解除」された場合は、読み終わっても選択しない
         if(pl._deselectOnLoad){ pl.included = false; pl._deselectOnLoad = false; }
         else { pl.included = true; }
+        // 読み込み中に非表示にされた場合は、選択状態にしない
+        if(isHidden(pl)) pl.included = false;
         pl._totalsCache = null;
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
@@ -2779,6 +2856,8 @@
     var existing = null;
     state.playlists.forEach(function(p){ if(p.ytId === listId) existing = p; });
     if(existing){
+      // 非表示中だったものをURLで追加し直した場合は、表示に戻す
+      if(isHidden(existing)) unhidePlaylist(plKey(existing));
       $("plName").value = ""; $("plTracks").value = "";
       if(existing.tracksLoaded === false && !existing.loading){ burstForPlaylist(existing); loadPlaylistTracks(existing); }
       else if(!existing.included){
@@ -2853,6 +2932,8 @@
   function addManualPlaylist(name, tracks){
     if(!name) name = "プレイリスト " + (state.playlists.length + 1);
     var newKey = "name:" + name;
+    // 同じ名前で非表示中だったものがあれば、新しく追加するので表示に戻す
+    if(isHiddenKey(newKey)){ delete hiddenMap[newKey]; persistHidden(); renderHiddenList(); }
     var entry = {
       id: nextId(), name: name, key: newKey, included: restoredIncluded(newKey, true), tracksLoaded: true,
       color: ACCENT_COLOR, tracks: tracks
@@ -2881,9 +2962,9 @@
     addManualPlaylist(name, tracks);
   });
 
-  /* 全選択：表示中のものをまとめて選ぶ（未読み込みのYouTubeリストは曲を読み込みながら） */
+  /* 全選択：表示中のものをまとめて選ぶ（非表示中のものは対象にしない。未読み込みのYouTubeリストは曲を読み込みながら） */
   $("selectAllBtn").addEventListener("click", function(){
-    var rest = state.playlists.filter(function(p){ return !p.included; });
+    var rest = state.playlists.filter(function(p){ return !p.included && !isHidden(p); });
     if(!rest.length){ return; }
     var needLoad = [];
     rest.forEach(function(p){
@@ -3188,17 +3269,55 @@
   window.addEventListener("pointerup", function(){ swipeFinish(true); });
   window.addEventListener("pointercancel", function(){ swipeFinish(false); });
 
+  /* ---------- カードの長押しで非表示（確認なしで即実行。離す・動かすとキャンセル） ---------- */
+  var suppressPlClickUntil = 0;
+  var lpTimer = null, lpStartX = 0, lpStartY = 0;
+  function lpCancel(){ if(lpTimer){ clearTimeout(lpTimer); lpTimer = null; } }
+  (function(){
+    var plBox = $("playlistList");
+    if(!plBox) return;
+    plBox.addEventListener("pointerdown", function(e){
+      if(e.button != null && e.button > 0) return;
+      if(e.target.closest && e.target.closest("[data-del-pl]")) return; // 削除ボタンの上では始めない
+      var card = e.target.closest ? e.target.closest("[data-toggle-pl]") : null;
+      if(!card) return;
+      lpStartX = e.clientX; lpStartY = e.clientY;
+      lpCancel();
+      lpTimer = setTimeout(function(){
+        lpTimer = null;
+        var id = +card.getAttribute("data-toggle-pl");
+        var target = null;
+        state.playlists.forEach(function(p){ if(p.id === id) target = p; });
+        if(!target) return;
+        suppressPlClickUntil = Date.now() + 900; // この長押しに続くクリックで選択が切り替わらないようにする
+        hidePlaylist(target);
+      }, 550);
+    });
+    plBox.addEventListener("pointerup", lpCancel);
+    plBox.addEventListener("pointercancel", lpCancel);
+    plBox.addEventListener("pointermove", function(e){
+      if(lpTimer && (Math.abs(e.clientX - lpStartX) > 10 || Math.abs(e.clientY - lpStartY) > 10)) lpCancel();
+    });
+    // 長押し時のブラウザ標準メニュー（コールアウト）を出さない
+    plBox.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  })();
+
   // delegation for dynamic buttons
   document.addEventListener("click", function(e){
+    var uh = e.target.closest ? e.target.closest("[data-unhide]") : null;
+    if(uh){ unhidePlaylist(uh.getAttribute("data-unhide")); return; }
     var t = e.target.closest ? e.target.closest("[data-toggle-pl],[data-del-pl],[data-del-track],[data-del-result]") : null;
     if(!t) return;
     if(t.hasAttribute("data-toggle-pl")){
       if(e.target.closest && (e.target.closest("[data-del-pl]") || e.target.closest("[data-del-track]"))) return;
       if(e.target.closest && e.target.closest(".pl-tracks-wrap")) return;
+      // 長押しで非表示にした直後のクリックは、選択切り替えとして扱わない
+      if(Date.now() < suppressPlClickUntil) return;
       var id1 = +t.getAttribute("data-toggle-pl");
       var target = null;
       state.playlists.forEach(function(p){ if(p.id===id1) target = p; });
       if(!target || target.loading) return;
+      if(isHidden(target)) return;
       if(target.tracksLoaded === false && !target.included){
         // YouTubeのプレイリストは、初めて選ぶときに曲を読み込む。
         // パーティクルは読み込み完了を待たず、タップした瞬間にカードから出す
@@ -3230,6 +3349,7 @@
 
   syncLoopBtn();
   renderPlaylists();
+  renderHiddenList();
   renderResult();
 })();
     </script>
