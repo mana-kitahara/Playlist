@@ -15,10 +15,11 @@
       /* テーマの初期適用（描画前に実行して色のちらつきを防ぐ。本体の applyTheme と同じ判定） */
       (function(){
         try{
-          var ids = ["dark","pink","mint","lavender","sky","peach"];
+          var ids = ["red","pink","mint","lavender","sky","peach","white","black","blueblack"];
           var t = localStorage.getItem("ytmixer_theme");
+          if(t === "dark") t = "red"; /* 旧「ダーク」は「レッド」に改名 */
           if(ids.indexOf(t) < 0){
-            t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "pink";
+            t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "red" : "pink";
           }
           document.documentElement.setAttribute("data-theme", t);
         }catch(e){ /* 保存が読めなくても本体側で再判定する */ }
@@ -37,6 +38,7 @@
         --red-dark:#b9150d;
         --red-soft:#fdeceb;
         --green:#0e7a55;
+        --on-accent:#ffffff;
         --seek-rest-edge:#c9c9c5;
         --seek-rest-fill:#c2c2bd;
         --radius:14px;
@@ -62,7 +64,7 @@
         }
       }
       /* ---------- カラーテーマ（設定パネルで選択・data-theme で全体を切り替え） ---------- */
-      :root[data-theme="dark"]{
+      :root[data-theme="red"]{
         --bg:#0c0c0d;
         --surface:#17171a;
         --surface-2:#212125;
@@ -158,6 +160,55 @@
         --seek-rest-fill:#f2d3ba;
         color-scheme:light;
       }
+      :root[data-theme="white"]{
+        --bg:#fafafa;
+        --surface:#ffffff;
+        --surface-2:#f1f1ee;
+        --ink:#2b2b2b;
+        --ink-2:#4c4c4a;
+        --muted:#8b8b87;
+        --line:#e5e5e1;
+        --red:#bd8794;
+        --red-dark:#a56d7b;
+        --red-soft:#f8edef;
+        --green:#0e7a55;
+        --seek-rest-edge:#ddd8d5;
+        --seek-rest-fill:#e9e4e1;
+        color-scheme:light;
+      }
+      :root[data-theme="black"]{
+        --bg:#0a0a0b;
+        --surface:#141416;
+        --surface-2:#1f1f22;
+        --ink:#f4f4f4;
+        --ink-2:#d7d7d7;
+        --muted:#9d9d9d;
+        --line:#2b2b2e;
+        --red:#ededed;
+        --red-dark:#ffffff;
+        --red-soft:#26262a;
+        --green:#d5d5d5;
+        --on-accent:#141414;
+        --seek-rest-edge:#7c7c7c;
+        --seek-rest-fill:#484848;
+        color-scheme:dark;
+      }
+      :root[data-theme="blueblack"]{
+        --bg:#05080f;
+        --surface:#0b111e;
+        --surface-2:#141f36;
+        --ink:#eef3fb;
+        --ink-2:#c6d5ec;
+        --muted:#8098ba;
+        --line:#1e2f4d;
+        --red:#2f6bd8;
+        --red-dark:#5b8ae6;
+        --red-soft:#0e1e3d;
+        --green:#3ecf9a;
+        --seek-rest-edge:#33507e;
+        --seek-rest-fill:#1d3358;
+        color-scheme:dark;
+      }
       *{box-sizing:border-box}
       [hidden]{display:none !important}
       html{scroll-behavior:smooth}
@@ -193,6 +244,8 @@
         display:flex;align-items:center;justify-content:center;
       }
       .mark svg{width:19px;height:19px}
+      .mark svg circle{stroke:var(--on-accent)}
+      .mark svg path{fill:var(--on-accent)}
       h1{
         font-family:"Archivo","Noto Sans JP",sans-serif;font-weight:800;letter-spacing:.01em;
         font-size:clamp(20px,3.4vw,26px);line-height:1.15;margin:0;
@@ -228,7 +281,7 @@
       .theme-chip{display:block;height:40px;border-radius:8px;background:var(--chip-bg);border:1px solid var(--line);padding:6px;position:relative}
       .theme-swatch[aria-checked="true"] .theme-chip::after{
         content:"✓";position:absolute;top:-7px;right:-7px;width:19px;height:19px;border-radius:50%;
-        background:var(--red);color:#fff;font-size:11px;font-weight:900;line-height:19px;text-align:center;
+        background:var(--red);color:var(--on-accent);font-size:11px;font-weight:900;line-height:19px;text-align:center;
         box-shadow:0 1px 4px rgba(0,0,0,.25);
       }
       .tc-card{display:flex;align-items:center;gap:5px;background:var(--chip-surface);border-radius:5px;height:100%;padding:0 7px}
@@ -237,6 +290,7 @@
       .theme-name{font-size:12.5px;font-weight:900;line-height:1.25}
       .theme-sub{font-size:10.5px;color:var(--muted);line-height:1.25;margin-top:-2px}
       .gate-login-btn svg path{fill:var(--red)}
+      :root[data-theme="black"] .gate-login-btn svg path{fill:#141414}
       .stat{flex:1;background:transparent;border:0;border-radius:999px;padding:5px 4px;min-width:0;min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;font-weight:800}
       .stat b{display:inline;font-family:"Archivo",sans-serif;font-size:12.5px;font-weight:800;line-height:1.2}
       .stat span{font-size:12.5px;font-weight:800;color:var(--muted);white-space:nowrap}
@@ -264,7 +318,7 @@
       /* ---------- Step navigation（薄く・小さく） ---------- */
       .steps-nav{display:flex;gap:2px;margin:8px 0 0;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
       .step-tab{flex:1;border:0;background:transparent;color:var(--muted);border-radius:999px;padding:5px 4px;font-weight:800;font-size:12.5px;cursor:pointer;min-height:32px}
-      .step-tab.is-active{background:var(--red);color:#fff}
+      .step-tab.is-active{background:var(--red);color:var(--on-accent)}
       .step-tab:disabled{opacity:.45;cursor:not-allowed}
       .view{margin-top:12px}
       .view-nav{display:flex;gap:9px;flex-wrap:wrap;margin-top:4px}
@@ -313,7 +367,7 @@
         transition:transform .08s ease, background .15s ease, border-color .15s ease;
       }
       .btn:active{transform:scale(.98)}
-      .btn.primary{background:var(--red);border-color:var(--red);color:#fff}
+      .btn.primary{background:var(--red);border-color:var(--red);color:var(--on-accent)}
       .btn.primary:hover{background:var(--red-dark)}
       .btn.ghost{background:transparent}
       .btn.small{min-height:44px;padding:8px 12px;font-size:13px}
@@ -345,7 +399,7 @@
         border:2px solid rgba(255,255,255,.9);background:rgba(0,0,0,.35);color:#fff;
         display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:900;line-height:1;
       }
-      .pl-card.on .pl-check{background:var(--red);border-color:#fff}
+      .pl-card.on .pl-check{background:var(--red);border-color:#fff;color:var(--on-accent)}
       .pl-meta{min-width:0;padding:7px 2px 1px}
       .pl-name{font-weight:900;font-size:13.5px;line-height:1.4;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
       .pl-info{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:3px}
@@ -372,7 +426,7 @@
         border-radius:12px;padding:10px 14px;font-size:14px;font-weight:900;cursor:pointer;min-height:58px;min-width:92px;
         display:flex;align-items:center;justify-content:center;line-height:1.3;text-align:center;
       }
-      .pl-card.on .toggle-btn.on{background:var(--red);color:#fff;border-color:var(--red)}
+      .pl-card.on .toggle-btn.on{background:var(--red);color:var(--on-accent);border-color:var(--red)}
       .pl-del{align-self:center}
       .icon-btn{
         width:44px;height:44px;min-height:44px;border-radius:9px;border:1px solid var(--line);
@@ -401,7 +455,7 @@
         animation:spin .7s linear infinite;
       }
       .pl-loading-label{
-        background:var(--red);color:#fff;border-radius:999px;
+        background:var(--red);color:var(--on-accent);border-radius:999px;
         padding:4px 11px;font-size:11.5px;font-weight:900;line-height:1.35;letter-spacing:.02em;
         box-shadow:0 2px 8px rgba(0,0,0,.22);white-space:nowrap;
       }
@@ -454,7 +508,7 @@
       .setup-steps li:last-child{border-bottom:none}
       .setup-steps li::before{
         content:counter(setup);flex:none;width:22px;height:22px;border-radius:50%;
-        background:var(--red);color:#fff;font-family:"Archivo",sans-serif;font-weight:700;font-size:12px;
+        background:var(--red);color:var(--on-accent);font-family:"Archivo",sans-serif;font-weight:700;font-size:12px;
         display:flex;align-items:center;justify-content:center;margin-top:1px;
       }
       .setup-steps code{background:var(--surface-2);border-radius:5px;padding:1px 6px;font-size:11.5px;overflow-wrap:anywhere}
@@ -525,11 +579,11 @@
       /* 行の下に隠れている赤い削除エリア（左スワイプで出現） */
       .track-del-zone{
         position:absolute;top:0;right:0;bottom:0;width:84px;z-index:0;
-        border:0;background:var(--red);color:#fff;cursor:pointer;
+        border:0;background:var(--red);color:var(--on-accent);cursor:pointer;
         display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
         font-size:11px;font-weight:800;line-height:1.2;padding:0;min-height:0;
       }
-      .track-del-zone svg{width:22px;height:22px;display:block;fill:#fff}
+      .track-del-zone svg{width:22px;height:22px;display:block;fill:var(--on-accent)}
       .track-del-zone:active{background:var(--red-dark)}
       .no{
         font-family:"Archivo",sans-serif;font-weight:700;color:var(--muted);font-size:13px;width:26px;flex:none;text-align:right;
@@ -566,7 +620,7 @@
       .manual-add[open ]>summary .chev{transform:rotate(180deg)}
       .manual-add .ma-body{padding:0 18px 18px}
       .manual-add .ma-body .sub{margin:0 0 14px;font-size:13px;color:var(--muted)}
-      .btn.danger{background:var(--red);border-color:var(--red);color:#fff}
+      .btn.danger{background:var(--red);border-color:var(--red);color:var(--on-accent)}
       /* 無効化されたスイッチ行 */
       .switch-row.is-disabled .txt{opacity:.55}
       .switch-row.is-disabled .switch{opacity:.4;pointer-events:none}
@@ -591,6 +645,8 @@
       .artwork-wrap{position:relative;width:92%;margin:0 auto;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--surface-2)}
       .artwork-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;color:var(--muted)}
       .artwork-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+      /* スペクトラム風マスク：アートワークの上に重ねる透明キャンバス。中央の黒いマスクだけを描き、外側は透明で元画像が見える */
+      .artwork-fx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
       /* 埋め込みプレイヤー本体は音声再生専用：画面外に配置して一切見せず、タップもできないようにする（display:noneにはしない） */
       .player-frame-wrap{position:fixed;left:0;bottom:0;width:80px;height:45px;overflow:hidden;opacity:.01;pointer-events:none;z-index:-1}
       .player-frame-wrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0;pointer-events:none}
@@ -621,8 +677,8 @@
       .player-btn{width:48px;height:48px;min-width:48px;min-height:48px;border-radius:50%;border:0;background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:20px;padding:0;flex:none}
       .player-btn:disabled{opacity:.35;cursor:not-allowed}
       .player-btn:active{transform:scale(.94)}
-      .player-btn.main{width:72px;height:72px;min-width:72px;min-height:72px;background:var(--red);border:0;color:#fff;font-size:32px;box-shadow:0 8px 22px color-mix(in srgb, var(--red) 38%, transparent)}
-      .player-btn.main svg{width:32px;height:32px;display:block;fill:#fff;flex:none}
+      .player-btn.main{width:72px;height:72px;min-width:72px;min-height:72px;background:var(--red);border:0;color:var(--on-accent);font-size:32px;box-shadow:0 8px 22px color-mix(in srgb, var(--red) 38%, transparent)}
+      .player-btn.main svg{width:32px;height:32px;display:block;fill:var(--on-accent);flex:none}
       .player-btn svg{width:24px;height:24px;display:block;fill:currentColor;flex:none}
       /* ループ切替（アイコンのみのボタン。オン／オフは色で分かる） */
       .loop-toggle{
@@ -635,7 +691,7 @@
       .loop-toggle[data-loop="all"],.loop-toggle[data-loop="one"]{color:var(--red)}
       .loop-badge{
         position:absolute;top:2px;right:2px;min-width:16px;height:16px;border-radius:999px;
-        background:var(--red);color:#fff;font-size:10px;font-weight:900;line-height:16px;text-align:center;
+        background:var(--red);color:var(--on-accent);font-size:10px;font-weight:900;line-height:16px;text-align:center;
         padding:0 3px;display:none;pointer-events:none;
       }
       .loop-toggle[data-loop="one"] .loop-badge{display:block}
@@ -666,7 +722,7 @@
       .tracklist li.is-playing .no{color:var(--red)}
       .tracklist li.is-unplayable{opacity:.62}
       .unplayable-badge{display:inline-block;margin-top:3px;font-size:11px;font-weight:800;background:var(--surface-2);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
-      .playing-badge{display:inline-block;margin-top:3px;font-size:11px;font-weight:800;background:var(--red);color:#fff;border-radius:999px;padding:1px 8px}
+      .playing-badge{display:inline-block;margin-top:3px;font-size:11px;font-weight:800;background:var(--red);color:var(--on-accent);border-radius:999px;padding:1px 8px}
       .tracklist li[data-play-idx]{cursor:pointer}
       .play-summary{text-align:center;padding:0;margin-top:2px;line-height:1.35}
       .play-summary .play-total{margin-top:0;font-size:19px}
@@ -759,9 +815,9 @@
           <div class="theme-picker">
             <p class="theme-label" id="themeLabel">テーマカラー</p>
             <div class="theme-grid" role="radiogroup" aria-labelledby="themeLabel">
-              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="dark">
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="red">
                 <span class="theme-chip" style="--chip-bg:#0c0c0d;--chip-surface:#26262b;--chip-accent:#ff3b30;--chip-line:#8a8a86" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
-                <span class="theme-name">ダーク</span>
+                <span class="theme-name">レッド</span>
                 <span class="theme-sub">黒 × 赤</span>
               </button>
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="pink">
@@ -788,6 +844,21 @@
                 <span class="theme-chip" style="--chip-bg:#fff6ef;--chip-surface:#ffffff;--chip-accent:#cf5216;--chip-line:#f2c9a4" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
                 <span class="theme-name">ピーチ</span>
                 <span class="theme-sub">白 × オレンジ</span>
+              </button>
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="white">
+                <span class="theme-chip" style="--chip-bg:#fafafa;--chip-surface:#ffffff;--chip-accent:#bd8794;--chip-line:#ddd8d5" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-name">ホワイト</span>
+                <span class="theme-sub">白 × ローズ</span>
+              </button>
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="black">
+                <span class="theme-chip" style="--chip-bg:#0a0a0b;--chip-surface:#1f1f22;--chip-accent:#ededed;--chip-line:#7c7c7c" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-name">ブラック</span>
+                <span class="theme-sub">黒 × 白</span>
+              </button>
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="blueblack">
+                <span class="theme-chip" style="--chip-bg:#05080f;--chip-surface:#141f36;--chip-accent:#2f6bd8;--chip-line:#33507e" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-name">ブルーブラック</span>
+                <span class="theme-sub">黒 × 濃い青</span>
               </button>
             </div>
           </div>
@@ -873,6 +944,7 @@
             <div class="artwork-wrap">
               <span class="artwork-ph" id="artworkPh" aria-hidden="true">♪</span>
               <img class="artwork-img" id="nowArtwork" alt="" hidden>
+              <canvas class="artwork-fx" id="artworkFx" aria-hidden="true"></canvas>
             </div>
             <div class="player-frame-wrap" aria-hidden="true">
               <div id="ytPlayer"></div>
@@ -1470,6 +1542,7 @@
     if(idx < 0){
       prevPlayerIdx = -1;
       updateMediaSession();
+      syncSpectrum();
       if(posEl) posEl.textContent = "再生できる曲がありません";
       setNowPlayingTitle("—");
       if(artistEl) artistEl.textContent = "";
@@ -1536,7 +1609,131 @@
         if(tt){ var s = document.createElement("span"); s.className = "playing-badge"; s.textContent = "再生中"; tt.appendChild(s); }
       } else if(!isCur && badge){ badge.remove(); }
     });
+    syncSpectrum();
   }
+  /* ---------- スペクトラム風マスク（アートワーク中央の黒い円マスク） ----------
+     ジャケット全面表示の中央を黒い円で覆い、その外周だけを音に合わせて波打たせる。
+     棒や線は描かず、黒いマスクの形そのものを変形させる。マスクの外側は透明で、
+     下のアートワークがそのまま見える。
+     ※ YouTube埋め込みの音声は仕組み上 Web Audio API で解析できないため、実際の
+       周波数データではなく、再生中だけ音楽らしく揺れる疑似モーションで形を変える。
+     再生中だけ動き、一時停止ではその形のまま止まる。 */
+  var SPEC_BANDS = 72;
+  var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0 };
+  for(var specI = 0; specI < SPEC_BANDS; specI++){ spec.bands.push(0.12); spec.targets.push(0.12); }
+  function specCanvas(){ return $("artworkFx"); }
+  function specBandAt(theta){
+    var pos = (theta / (Math.PI * 2)) * SPEC_BANDS;
+    var fl = Math.floor(pos);
+    var i = ((fl % SPEC_BANDS) + SPEC_BANDS) % SPEC_BANDS;
+    var f = pos - fl;
+    var s = f * f * (3 - 2 * f); /* バンド間を滑らかに補間する */
+    var a = spec.bands[i], b = spec.bands[(i + 1) % SPEC_BANDS];
+    return a + (b - a) * s;
+  }
+  function specResize(){
+    var cv = specCanvas(); if(!cv) return;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if(!w || !h) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    var W = Math.round(w * dpr), H = Math.round(h * dpr);
+    if(cv.width !== W || cv.height !== H){ cv.width = W; cv.height = H; }
+  }
+  function specDraw(){
+    var cv = specCanvas(); if(!cv) return;
+    var w = cv.clientWidth, h = cv.clientHeight;
+    if(!w || !h || !cv.width) return;
+    var ctx = cv.getContext("2d");
+    if(!ctx) return;
+    var dpr = Math.min(2, window.devicePixelRatio || 1);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+    var cx = w / 2, cy = h / 2;
+    var R = Math.min(w, h) * 0.335;
+    var t = spec.t;
+    var N = 168;
+    var pts = [];
+    for(var i = 0; i < N; i++){
+      var th = (i / N) * Math.PI * 2;
+      var band = specBandAt(th + t * 0.25); /* ゆっくり回転させて表情を変える */
+      var r = R * (1
+        + 0.15 * band
+        + 0.030 * Math.sin(9 * th + t * 2.3)
+        + 0.020 * Math.sin(23 * th - t * 3.9)
+        + 0.011 * Math.sin(43 * th + t * 6.1));
+      pts.push([cx + Math.cos(th) * r, cy + Math.sin(th) * r]);
+    }
+    /* 点の間を二次曲線でつないで、細かく滑らかな凹凸にする */
+    ctx.beginPath();
+    var last = pts[N - 1], first = pts[0];
+    ctx.moveTo((last[0] + first[0]) / 2, (last[1] + first[1]) / 2);
+    for(var j = 0; j < N; j++){
+      var p = pts[j], q = pts[(j + 1) % N];
+      ctx.quadraticCurveTo(p[0], p[1], (p[0] + q[0]) / 2, (p[1] + q[1]) / 2);
+    }
+    ctx.closePath();
+    ctx.fillStyle = "#000";
+    ctx.fill(); /* 線は描かない：波打つ境界はマスクの形そのもの */
+  }
+  function specUpdateBands(dt){
+    spec.targetTimer -= dt;
+    spec.beatTimer -= dt;
+    if(spec.beatTimer <= 0){
+      spec.beatTimer = 0.42 + Math.random() * 0.25;
+      /* ビートっぽく、一部のバンドをランダムに跳ねさせる */
+      for(var b = 0; b < SPEC_BANDS; b++){
+        if(Math.random() < 0.4) spec.targets[b] = 0.5 + Math.random() * 0.5;
+      }
+    }
+    if(spec.targetTimer <= 0){
+      spec.targetTimer = 0.13;
+      for(var i = 0; i < SPEC_BANDS; i++){
+        var nt = spec.targets[i] + (Math.random() - 0.5) * 0.55;
+        spec.targets[i] = Math.max(0.03, Math.min(1, nt));
+      }
+    }
+    var k = Math.min(1, dt * 9);
+    for(var j = 0; j < SPEC_BANDS; j++){
+      spec.bands[j] += (spec.targets[j] - spec.bands[j]) * k;
+    }
+  }
+  function specLoop(ts){
+    if(!spec.running){ spec.raf = 0; return; }
+    var dt = Math.min(0.05, Math.max(0.001, (ts - spec.lastTs) / 1000 || 0.016));
+    spec.lastTs = ts;
+    spec.t += dt;
+    specUpdateBands(dt);
+    specDraw();
+    spec.raf = requestAnimationFrame(specLoop);
+  }
+  function specSetRunning(on){
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(on && !reduce){
+      if(!spec.running){
+        spec.running = true;
+        spec.lastTs = performance.now();
+        spec.raf = requestAnimationFrame(specLoop);
+      }
+    } else {
+      spec.running = false;
+      if(spec.raf){ cancelAnimationFrame(spec.raf); spec.raf = 0; }
+      specDraw(); /* 一時停止時は、その形のまま静止画として残す */
+    }
+  }
+  function syncSpectrum(){
+    var cv = specCanvas(); if(!cv) return;
+    var idx = currentResultIdx();
+    var has = idx >= 0 && !!(state.result[idx] && state.result[idx].videoId);
+    cv.style.display = has ? "" : "none";
+    if(!has){ specSetRunning(false); return; }
+    specResize();
+    specSetRunning(playerIsPlaying);
+    if(!spec.running) specDraw();
+  }
+  window.addEventListener("resize", function(){
+    specResize();
+    if(!spec.running) specDraw();
+  });
   function rebuildPlayerQueue(keepPos){
     var prevIdx = keepPos ? currentResultIdx() : -1;
     playerQueue = [];
@@ -1587,10 +1784,11 @@
   restoreMixSettings();
   /* ---------- カラーテーマ（設定パネルで選択・端末に覚える） ---------- */
   var LS_THEME_KEY = "ytmixer_theme";
-  var THEME_IDS = ["dark", "pink", "mint", "lavender", "sky", "peach"];
-  var THEME_BG = { dark: "#0c0c0d", pink: "#fff5f7", mint: "#f0faf5", lavender: "#f6f3fd", sky: "#eff7ff", peach: "#fff6ef" };
+  var THEME_IDS = ["red", "pink", "mint", "lavender", "sky", "peach", "white", "black", "blueblack"];
+  var THEME_BG = { red: "#0c0c0d", pink: "#fff5f7", mint: "#f0faf5", lavender: "#f6f3fd", sky: "#eff7ff", peach: "#fff6ef", white: "#fafafa", black: "#0a0a0b", blueblack: "#05080f" };
   function applyTheme(id, save){
-    if(THEME_IDS.indexOf(id) < 0) id = "dark";
+    if(id === "dark") id = "red"; // 旧「ダーク」は「レッド」に改名
+    if(THEME_IDS.indexOf(id) < 0) id = "red";
     document.documentElement.setAttribute("data-theme", id);
     document.querySelectorAll(".theme-swatch").forEach(function(b){
       b.setAttribute("aria-checked", String(b.getAttribute("data-theme-value") === id));
@@ -1602,9 +1800,10 @@
   (function initTheme(){
     var saved = null;
     try{ saved = localStorage.getItem(LS_THEME_KEY); }catch(e){ saved = null; }
+    if(saved === "dark") saved = "red"; // 旧「ダーク」で保存されていた場合は「レッド」として引き継ぐ
     if(THEME_IDS.indexOf(saved) < 0){
-      // 未選択のときは端末のダーク／ライトに合わせる（ダーク→黒×赤、ライト→白×ピンク）
-      saved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "pink";
+      // 未選択のときは端末のダーク／ライトに合わせる（ダーク→レッド、ライト→白×ピンク）
+      saved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "red" : "pink";
     }
     applyTheme(saved, false);
   })();
@@ -1654,12 +1853,15 @@
      pointer-events:none の固定レイヤー上で Web Animations で飛ばして自動で消す。
      選択を外したときは呼ばない。動きを減らす設定（prefers-reduced-motion）では出さない。 */
   var PARTICLE_COLORS = {
-    dark: ["#ff3b30", "#ff6b62", "#ff9d97", "#ffd9d6"],
+    red: ["#ff3b30", "#ff6b62", "#ff9d97", "#ffd9d6"],
     pink: ["#db3a78", "#f06ba0", "#f9a8c9", "#ffd9e8"],
     mint: ["#0c8a5f", "#2fbb8a", "#7fdcb8", "#d2f5e6"],
     lavender: ["#7a4fd3", "#9d7de8", "#c4aef5", "#eadfff"],
     sky: ["#0f76c4", "#3d9be0", "#8ac6f5", "#dcf0ff"],
-    peach: ["#cf5216", "#e87c3d", "#f7ab7d", "#ffe3cf"]
+    peach: ["#cf5216", "#e87c3d", "#f7ab7d", "#ffe3cf"],
+    white: ["#bd8794", "#d3a7b1", "#e6cdd2", "#f3e3e6"],
+    black: ["#ffffff", "#d9d9d9", "#a8a8ad", "#f5f5f5"],
+    blueblack: ["#2f6bd8", "#4a7de0", "#7ba3ec", "#c3d6fa"]
   };
   var particleLayer = null;
   function getParticleLayer(){
@@ -1670,7 +1872,7 @@
     document.body.appendChild(particleLayer);
     return particleLayer;
   }
-  function spawnParticles(cardEl, optX, optY, count){
+  function spawnParticles(cardEl, count){
     try{
       if(!cardEl) return;
       if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1678,9 +1880,6 @@
       if(layer.childElementCount > 120) return; /* 出しすぎ防止（軽さ優先） */
       var rect = cardEl.getBoundingClientRect();
       if(!rect.width && !rect.height) return;
-      var hasPoint = typeof optX === "number" && typeof optY === "number" && (optX !== 0 || optY !== 0);
-      var ox = hasPoint ? optX : rect.left + rect.width / 2;
-      var oy = hasPoint ? optY : rect.top + rect.height / 2;
       var theme = document.documentElement.getAttribute("data-theme") || "pink";
       var colors = PARTICLE_COLORS[theme] || PARTICLE_COLORS.pink;
       var n = count || 14;
@@ -1688,16 +1887,19 @@
         var dot = document.createElement("span");
         var size = 4 + Math.random() * 6;
         dot.className = "particle-dot";
+        /* 発生位置はカードの外枠の上部：上辺に沿って散らした点から出す */
+        var ox = rect.left + rect.width * (0.08 + Math.random() * 0.84);
+        var oy = rect.top + 2;
         dot.style.left = ox + "px";
         dot.style.top = oy + "px";
         dot.style.width = size + "px";
         dot.style.height = size + "px";
         dot.style.background = colors[i % colors.length];
         layer.appendChild(dot);
-        var angle = Math.random() * Math.PI * 2;
-        var dist = 42 + Math.random() * 78;
+        var angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.1; /* 真上を中心に扇状に広がる */
+        var dist = 44 + Math.random() * 80;
         var dx = Math.cos(angle) * dist;
-        var dy = Math.sin(angle) * dist - 34; /* 上向きにふわっと広がる */
+        var dy = Math.sin(angle) * dist; /* 上辺から上へふわっと飛ぶ */
         var dur = 560 + Math.random() * 380;
         var delay = Math.random() * 60;
         var removeDot = (function(el){
@@ -1728,10 +1930,10 @@
       }
     }catch(e){ /* 演出で失敗しても選択処理は止めない */ }
   }
-  function burstForPlaylist(pl, optX, optY, count){
+  function burstForPlaylist(pl, count){
     if(!pl) return;
     var el = document.querySelector('[data-toggle-pl="' + pl.id + '"]');
-    if(el) spawnParticles(el, optX, optY, count);
+    if(el) spawnParticles(el, count);
   }
   function download(filename, text, mime){
     var blob = new Blob([text], {type:(mime||"text/plain") + ";charset=utf-8"});
@@ -2051,7 +2253,7 @@
     });
     updateBottomBar();
     window.scrollTo(0, 0);
-    if(n === 3){ requestAnimationFrame(function(){ refreshNpMarquee(); setupTrackMarquees(); }); }
+    if(n === 3){ requestAnimationFrame(function(){ refreshNpMarquee(); setupTrackMarquees(); syncSpectrum(); }); }
   }
 
   /* ---------- rendering: result ---------- */
@@ -2620,7 +2822,7 @@
     syncPlaylistCards();
     // 全選択でも各カードから小さめのパーティクルを少しずつずらして出す（出しすぎないよう上限つき）
     burstNow.slice(0, 12).forEach(function(p, i){
-      setTimeout(function(){ burstForPlaylist(p, undefined, undefined, 8); }, i * 55);
+      setTimeout(function(){ burstForPlaylist(p, 8); }, i * 55);
     });
     if(needLoad.length) loadSequential(needLoad, 0, true);
   });
@@ -2932,8 +3134,8 @@
       target.included = !target.included;
       persistSelection();
       if(!updatePlaylistCard(target)) renderPlaylists();
-      // 選択したときだけ、タップした場所からテーマ色のパーティクルを出す（解除時は出さない）
-      if(target.included) burstForPlaylist(target, e.clientX, e.clientY);
+      // 選択したときだけ、カード外枠の上部からテーマ色のパーティクルを出す（解除時は出さない）
+      if(target.included) burstForPlaylist(target);
     }
     if(t.hasAttribute("data-del-pl")){
       var delId = +t.getAttribute("data-del-pl");
