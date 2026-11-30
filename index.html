@@ -391,6 +391,24 @@
         padding:4px 11px;font-size:11.5px;font-weight:900;line-height:1.35;letter-spacing:.02em;
         box-shadow:0 2px 8px rgba(0,0,0,.22);white-space:nowrap;
       }
+      /* 長押しで出す「非表示にする」ボタン：読み込み中表示と同じようにカード全体に重ねる */
+      .pl-card.hide-armed{border-color:var(--red)}
+      .pl-card.hide-armed .pl-thumb{opacity:.35}
+      .pl-card.hide-armed .pl-check{opacity:0}
+      .pl-card.hide-armed .pl-meta{opacity:.45}
+      .pl-hide-overlay{
+        position:absolute;inset:0;z-index:5;display:none;
+        flex-direction:column;align-items:center;justify-content:center;gap:9px;
+        background:color-mix(in srgb, var(--surface) 78%, transparent);
+        padding:8px;text-align:center;
+      }
+      .pl-card.hide-armed .pl-hide-overlay{display:flex}
+      .pl-hide-btn{
+        background:var(--red);color:var(--on-accent);border:1.5px solid rgba(255,255,255,.9);border-radius:999px;
+        padding:8px 16px;min-height:42px;font-size:13px;font-weight:900;line-height:1.35;letter-spacing:.02em;
+        box-shadow:0 2px 10px rgba(0,0,0,.3);white-space:nowrap;cursor:pointer;
+      }
+      .pl-hide-btn:active{transform:scale(.96)}
       #selectAllRow .btn{width:100%}
       /* 見出し右側の「全選択／全解除」（小さなピル型ボタン2つを横並び） */
       .pl-head-actions{margin-left:auto;display:flex;gap:6px;flex:none;align-items:center}
@@ -704,6 +722,8 @@
         .pl-loading-overlay{gap:6px;padding:4px}
         .pl-loading-spinner{width:28px;height:28px;border-width:3px}
         .pl-loading-label{font-size:10.5px;padding:3px 7px}
+        .pl-hide-overlay{gap:6px;padding:4px}
+        .pl-hide-btn{font-size:11.5px;padding:6px 12px;min-height:38px}
         .pl-name{font-size:12.5px}
         .pl-head-btn{padding:5px 10px;font-size:12px;min-height:30px}
         .pl-head-actions{gap:5px}
@@ -1830,8 +1850,29 @@
   }
   function isHidden(pl){ return Object.prototype.hasOwnProperty.call(hiddenMap, plKey(pl)); }
   function isHiddenKey(key){ return Object.prototype.hasOwnProperty.call(hiddenMap, key); }
-  // 長押しで即座に非表示にする（確認は出さない）。選択中だったものは選択も外す
+  // 長押しでカードの上に出す「非表示にする」ボタンの対象（プレイリストID。nullなら未表示）
+  var hideArmedId = null;
+  function clearHideArm(){
+    if(hideArmedId === null) return;
+    var prev = hideArmedId;
+    hideArmedId = null;
+    var box = $("playlistList");
+    if(box){
+      var el = box.querySelector('[data-toggle-pl="' + prev + '"]');
+      if(el) el.classList.remove("hide-armed");
+    }
+  }
+  function armHideButton(pl){
+    hideArmedId = pl.id;
+    var box = $("playlistList");
+    if(!box) return;
+    box.querySelectorAll(".pl-card.hide-armed").forEach(function(el){ el.classList.remove("hide-armed"); });
+    var el = box.querySelector('[data-toggle-pl="' + pl.id + '"]');
+    if(el) el.classList.add("hide-armed");
+  }
+  // 「非表示にする」ボタンを押したときに非表示にする（確認は出さない）。選択中だったものは選択も外す
   function hidePlaylist(pl){
+    hideArmedId = null;
     hiddenMap[plKey(pl)] = pl.name;
     persistHidden();
     if(pl.loading) pl._deselectOnLoad = true; // 読み込み中なら、読み終わっても選択しない
@@ -2177,6 +2218,13 @@
     el.classList.toggle("on", !!pl.included);
     el.classList.toggle("off", !pl.included);
     el.classList.toggle("loading", !!pl.loading);
+    el.classList.toggle("hide-armed", hideArmedId === pl.id);
+    if(hideArmedId === pl.id && !el.querySelector(".pl-hide-overlay")){
+      var hov = document.createElement("span");
+      hov.className = "pl-hide-overlay";
+      hov.innerHTML = '<button class="pl-hide-btn" type="button" data-hide-pl="' + pl.id + '">非表示にする</button>';
+      el.appendChild(hov);
+    }
     el.setAttribute("aria-pressed", pl.included ? "true" : "false");
     if(pl.loading){
       el.setAttribute("aria-busy", "true");
@@ -2243,12 +2291,13 @@
           ? '<img class="pl-thumb" src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async" />'
           : '<span class="pl-thumb pl-thumb-ph" aria-hidden="true">♪</span>';
         var countHtml = '<div class="pl-stats"><span class="pl-stat"><b>' + count + '</b><small>曲</small></span></div>';
-        return '<article class="pl-card ' + (pl.included ? "on" : "off") + (pl.loading ? " loading" : "") + '" data-toggle-pl="' + pl.id + '" role="button" tabindex="0" aria-pressed="' + (pl.included ? "true" : "false") + '"' + (pl.loading ? ' aria-busy="true"' : '') + ' title="タップで選択／解除" aria-label="' + esc(pl.name) + (pl.loading ? "（読み込み中）" : (pl.included ? "（選択中）" : "（未選択）")) + '">' +
+        return '<article class="pl-card ' + (pl.included ? "on" : "off") + (pl.loading ? " loading" : "") + (hideArmedId === pl.id ? " hide-armed" : "") + '" data-toggle-pl="' + pl.id + '" role="button" tabindex="0" aria-pressed="' + (pl.included ? "true" : "false") + '"' + (pl.loading ? ' aria-busy="true"' : '') + ' title="タップで選択／解除" aria-label="' + esc(pl.name) + (pl.loading ? "（読み込み中）" : (pl.included ? "（選択中）" : "（未選択）")) + '">' +
           '<span class="pl-thumb-wrap">' + thumbHtml +
             (pl.ytId ? '' : '<button class="pl-del-overlay" type="button" data-del-pl="' + pl.id + '" aria-label="' + esc(pl.name) + 'を削除">✕</button>') +
             '<span class="pl-check" aria-hidden="true">' + (pl.included ? "✓" : "") + '</span></span>' +
           '<div class="pl-meta"><div class="pl-name">' + esc(pl.name) + '</div>' + countHtml + '</div>' +
           '<span class="pl-loading-overlay" aria-hidden="true"><span class="pl-loading-spinner"></span><span class="pl-loading-label">読み込み中…</span></span>' +
+          '<span class="pl-hide-overlay"><button class="pl-hide-btn" type="button" data-hide-pl="' + pl.id + '">非表示にする</button></span>' +
         '</article>';
       }).join("");
     }
@@ -3269,7 +3318,7 @@
   window.addEventListener("pointerup", function(){ swipeFinish(true); });
   window.addEventListener("pointercancel", function(){ swipeFinish(false); });
 
-  /* ---------- カードの長押しで非表示（確認なしで即実行。離す・動かすとキャンセル） ---------- */
+  /* ---------- カードの長押しで「非表示にする」ボタンを出す（即非表示にはしない。離す・動かすとキャンセル） ---------- */
   var suppressPlClickUntil = 0;
   var lpTimer = null, lpStartX = 0, lpStartY = 0;
   function lpCancel(){ if(lpTimer){ clearTimeout(lpTimer); lpTimer = null; } }
@@ -3278,8 +3327,19 @@
     if(!plBox) return;
     plBox.addEventListener("pointerdown", function(e){
       if(e.button != null && e.button > 0) return;
-      if(e.target.closest && e.target.closest("[data-del-pl]")) return; // 削除ボタンの上では始めない
+      if(e.target.closest && e.target.closest("[data-hide-pl]")) return; // 「非表示にする」ボタンの上では始めない（タップで非表示にする）
       var card = e.target.closest ? e.target.closest("[data-toggle-pl]") : null;
+      // ボタン表示中の扱い：そのカード自体へのタップはボタンを消すだけに使い、他のカードへのタップはボタンを消して通常操作を続ける
+      if(hideArmedId !== null){
+        if(card && +card.getAttribute("data-toggle-pl") === hideArmedId){
+          clearHideArm();
+          suppressPlClickUntil = Date.now() + 900; // このタップで選択が切り替わらないようにする
+          lpCancel();
+          return;
+        }
+        clearHideArm();
+      }
+      if(e.target.closest && e.target.closest("[data-del-pl]")) return; // 削除ボタンの上では始めない
       if(!card) return;
       lpStartX = e.clientX; lpStartY = e.clientY;
       lpCancel();
@@ -3290,8 +3350,14 @@
         state.playlists.forEach(function(p){ if(p.id === id) target = p; });
         if(!target) return;
         suppressPlClickUntil = Date.now() + 900; // この長押しに続くクリックで選択が切り替わらないようにする
-        hidePlaylist(target);
+        armHideButton(target); // 即非表示にはせず、カードの上に「非表示にする」ボタンを出す
       }, 550);
+    });
+    // ボタン表示中にグリッドの外をタップしたらボタンを消す
+    document.addEventListener("pointerdown", function(e){
+      if(hideArmedId === null) return;
+      if(e.target.closest && e.target.closest("#playlistList")) return; // グリッド内は上の処理で扱う
+      clearHideArm();
     });
     plBox.addEventListener("pointerup", lpCancel);
     plBox.addEventListener("pointercancel", lpCancel);
@@ -3304,6 +3370,13 @@
 
   // delegation for dynamic buttons
   document.addEventListener("click", function(e){
+    var hb = e.target.closest ? e.target.closest("[data-hide-pl]") : null;
+    if(hb){
+      var hTarget = null;
+      state.playlists.forEach(function(p){ if(p.id === +hb.getAttribute("data-hide-pl")) hTarget = p; });
+      if(hTarget) hidePlaylist(hTarget);
+      return;
+    }
     var uh = e.target.closest ? e.target.closest("[data-unhide]") : null;
     if(uh){ unhidePlaylist(uh.getAttribute("data-unhide")); return; }
     var t = e.target.closest ? e.target.closest("[data-toggle-pl],[data-del-pl],[data-del-track],[data-del-result]") : null;
@@ -3311,9 +3384,11 @@
     if(t.hasAttribute("data-toggle-pl")){
       if(e.target.closest && (e.target.closest("[data-del-pl]") || e.target.closest("[data-del-track]"))) return;
       if(e.target.closest && e.target.closest(".pl-tracks-wrap")) return;
-      // 長押しで非表示にした直後のクリックは、選択切り替えとして扱わない
+      // 長押し直後のクリックは、選択切り替えとして扱わない
       if(Date.now() < suppressPlClickUntil) return;
       var id1 = +t.getAttribute("data-toggle-pl");
+      // 「非表示にする」ボタン表示中のカードへの通常タップは、ボタンを消すだけで選択は切り替えない
+      if(hideArmedId === id1){ clearHideArm(); return; }
       var target = null;
       state.playlists.forEach(function(p){ if(p.id===id1) target = p; });
       if(!target || target.loading) return;
