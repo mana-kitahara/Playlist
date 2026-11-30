@@ -2704,7 +2704,6 @@
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
         // パーティクルは読み込み完了時には出さない（タップ／全選択の押下時点で既に出している）
-        if(!silent && pl.included) showStatus("「" + pl.name + "」を選択しました（" + tracks.length + " 曲）");
         if(done) done();
       }).catch(function(err){
         pl.loading = false;
@@ -2782,7 +2781,6 @@
         existing.included = true; persistSelection();
         if(!updatePlaylistCard(existing)) renderPlaylists();
         burstForPlaylist(existing);
-        showStatus("「" + existing.name + "」を選択しました");
       }
       else showStatus("「" + existing.name + "」はすでに一覧にあります");
       return;
