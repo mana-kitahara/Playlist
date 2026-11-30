@@ -4,12 +4,26 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#0c0c0d" />
     <link rel="icon" href="data:," />
     <title>YT Music Playlist Mixer — プレイリストを合わせて、長く聴ける1本に</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet" />
     <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script>
+      /* テーマの初期適用（描画前に実行して色のちらつきを防ぐ。本体の applyTheme と同じ判定） */
+      (function(){
+        try{
+          var ids = ["dark","pink","mint","lavender","sky","peach"];
+          var t = localStorage.getItem("ytmixer_theme");
+          if(ids.indexOf(t) < 0){
+            t = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "pink";
+          }
+          document.documentElement.setAttribute("data-theme", t);
+        }catch(e){ /* 保存が読めなくても本体側で再判定する */ }
+      })();
+    </script>
     <style>
       :root{
         --bg:#f4f4f2;
@@ -46,6 +60,103 @@
           --seek-rest-fill:#555552;
           color-scheme:dark;
         }
+      }
+      /* ---------- カラーテーマ（設定パネルで選択・data-theme で全体を切り替え） ---------- */
+      :root[data-theme="dark"]{
+        --bg:#0c0c0d;
+        --surface:#17171a;
+        --surface-2:#212125;
+        --ink:#f5f5f3;
+        --ink-2:#d8d8d4;
+        --muted:#9a9a96;
+        --line:#2c2c30;
+        --red:#ff3b30;
+        --red-dark:#ff6b62;
+        --red-soft:#2b1512;
+        --green:#3ecf9a;
+        --seek-rest-edge:#8a8a86;
+        --seek-rest-fill:#555552;
+        color-scheme:dark;
+      }
+      :root[data-theme="pink"]{
+        --bg:#fff5f7;
+        --surface:#ffffff;
+        --surface-2:#ffe9ef;
+        --ink:#3d2430;
+        --ink-2:#5c3a47;
+        --muted:#8f5f70;
+        --line:#f3cfd9;
+        --red:#db3a78;
+        --red-dark:#c2255c;
+        --red-soft:#ffe3ee;
+        --green:#0e7a55;
+        --seek-rest-edge:#e8b7c8;
+        --seek-rest-fill:#f0c3d2;
+        color-scheme:light;
+      }
+      :root[data-theme="mint"]{
+        --bg:#f0faf5;
+        --surface:#ffffff;
+        --surface-2:#dcf3e7;
+        --ink:#17352a;
+        --ink-2:#33544a;
+        --muted:#52796a;
+        --line:#c4e6d5;
+        --red:#0c8a5f;
+        --red-dark:#076b47;
+        --red-soft:#d9f4e7;
+        --green:#0e7a55;
+        --seek-rest-edge:#a9dcc4;
+        --seek-rest-fill:#bfe3d2;
+        color-scheme:light;
+      }
+      :root[data-theme="lavender"]{
+        --bg:#f6f3fd;
+        --surface:#ffffff;
+        --surface-2:#eae4fa;
+        --ink:#2e2447;
+        --ink-2:#4a3f66;
+        --muted:#6f6292;
+        --line:#ddd2f2;
+        --red:#7a4fd3;
+        --red-dark:#6539b8;
+        --red-soft:#ece5fc;
+        --green:#0e7a55;
+        --seek-rest-edge:#cdbcf0;
+        --seek-rest-fill:#d8cdf3;
+        color-scheme:light;
+      }
+      :root[data-theme="sky"]{
+        --bg:#eff7ff;
+        --surface:#ffffff;
+        --surface-2:#ddeefc;
+        --ink:#17324a;
+        --ink-2:#33506b;
+        --muted:#557491;
+        --line:#c6def2;
+        --red:#0f76c4;
+        --red-dark:#0a5c9c;
+        --red-soft:#dcedfc;
+        --green:#0e7a55;
+        --seek-rest-edge:#a9cff0;
+        --seek-rest-fill:#c2ddf2;
+        color-scheme:light;
+      }
+      :root[data-theme="peach"]{
+        --bg:#fff6ef;
+        --surface:#ffffff;
+        --surface-2:#ffe9d9;
+        --ink:#40281a;
+        --ink-2:#5f4230;
+        --muted:#8a6a52;
+        --line:#f4d7bf;
+        --red:#cf5216;
+        --red-dark:#b04310;
+        --red-soft:#ffe7d6;
+        --green:#0e7a55;
+        --seek-rest-edge:#f2c9a4;
+        --seek-rest-fill:#f2d3ba;
+        color-scheme:light;
       }
       *{box-sizing:border-box}
       [hidden]{display:none !important}
@@ -102,6 +213,30 @@
       .settings-panel h2{font-size:15px;margin:0 0 4px;display:flex;align-items:center;gap:9px}
       .settings-panel h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex:none}
       .settings-panel .sub{margin:0 0 6px;font-size:12.5px;color:var(--muted)}
+      /* テーマカラーの色見本（タップで選択） */
+      .theme-picker{margin:12px 0 2px}
+      .theme-label{font-size:13px;font-weight:900;margin:0}
+      .theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+      .theme-swatch{
+        border:1.5px solid var(--line);background:var(--bg);color:var(--ink);
+        border-radius:12px;padding:8px;cursor:pointer;min-height:0;
+        display:flex;flex-direction:column;gap:4px;text-align:left;
+        transition:border-color .12s ease,background .12s ease,transform .08s ease;
+      }
+      .theme-swatch:active{transform:scale(.97)}
+      .theme-swatch[aria-checked="true"]{border-color:var(--red);background:var(--red-soft);box-shadow:inset 0 0 0 1px var(--red)}
+      .theme-chip{display:block;height:40px;border-radius:8px;background:var(--chip-bg);border:1px solid var(--line);padding:6px;position:relative}
+      .theme-swatch[aria-checked="true"] .theme-chip::after{
+        content:"✓";position:absolute;top:-7px;right:-7px;width:19px;height:19px;border-radius:50%;
+        background:var(--red);color:#fff;font-size:11px;font-weight:900;line-height:19px;text-align:center;
+        box-shadow:0 1px 4px rgba(0,0,0,.25);
+      }
+      .tc-card{display:flex;align-items:center;gap:5px;background:var(--chip-surface);border-radius:5px;height:100%;padding:0 7px}
+      .tc-dot{width:11px;height:11px;border-radius:50%;background:var(--chip-accent);flex:none}
+      .tc-bar{height:6px;border-radius:3px;background:var(--chip-line);flex:1}
+      .theme-name{font-size:12.5px;font-weight:900;line-height:1.25}
+      .theme-sub{font-size:10.5px;color:var(--muted);line-height:1.25;margin-top:-2px}
+      .gate-login-btn svg path{fill:var(--red)}
       .stat{flex:1;background:transparent;border:0;border-radius:999px;padding:5px 4px;min-width:0;min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;font-weight:800}
       .stat b{display:inline;font-family:"Archivo",sans-serif;font-size:12.5px;font-weight:800;line-height:1.2}
       .stat span{font-size:12.5px;font-weight:800;color:var(--muted);white-space:nowrap}
@@ -618,6 +753,41 @@
         </div>
         <section class="card settings-panel" id="settingsPanel" hidden aria-labelledby="settingsH">
           <h2 id="settingsH"><span class="dot"></span>設定</h2>
+          <div class="theme-picker">
+            <p class="theme-label" id="themeLabel">テーマカラー</p>
+            <div class="theme-grid" role="radiogroup" aria-labelledby="themeLabel">
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="dark">
+                <span class="theme-chip" style="--chip-bg:#0c0c0d;--chip-surface:#26262b;--chip-accent:#ff3b30;--chip-line:#8a8a86" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-name">ダーク</span>
+                <span class="theme-sub">黒 × 赤</span>
+              </button>
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="pink">
+                <span class="theme-chip" style="--chip-bg:#fff5f7;--chip-surface:#ffffff;--chip-accent:#db3a78;--chip-line:#f0b9cc" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-name">ピンク</span>
+                <span class="theme-sub">白 × ピンク</span>
+              </button>
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="mint">
+                <span class="theme-chip" style="--chip-bg:#f0faf5;--chip-surface:#ffffff;--chip-accent:#0c8a5f;--chip-line:#a9dcc4" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-name">ミント</span>
+                <span class="theme-sub">白 × ミント</span>
+              </button>
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="lavender">
+                <span class="theme-chip" style="--chip-bg:#f6f3fd;--chip-surface:#ffffff;--chip-accent:#7a4fd3;--chip-line:#cdbcf0" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-name">ラベンダー</span>
+                <span class="theme-sub">白 × 紫</span>
+              </button>
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="sky">
+                <span class="theme-chip" style="--chip-bg:#eff7ff;--chip-surface:#ffffff;--chip-accent:#0f76c4;--chip-line:#a9cff0" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-name">ブルー</span>
+                <span class="theme-sub">白 × 青</span>
+              </button>
+              <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-theme-value="peach">
+                <span class="theme-chip" style="--chip-bg:#fff6ef;--chip-surface:#ffffff;--chip-accent:#cf5216;--chip-line:#f2c9a4" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-name">ピーチ</span>
+                <span class="theme-sub">白 × オレンジ</span>
+              </button>
+            </div>
+          </div>
           <div class="btn-row">
             <button class="btn" id="settingsReloadBtn" type="button">↻ プレイリストを再読み込み</button>
             <button class="btn ghost" id="settingsLogoutBtn" type="button">ログアウト</button>
@@ -1412,6 +1582,32 @@
     if(ds) ds.setAttribute("aria-checked", String(!!state.dedupe));
   }
   restoreMixSettings();
+  /* ---------- カラーテーマ（設定パネルで選択・端末に覚える） ---------- */
+  var LS_THEME_KEY = "ytmixer_theme";
+  var THEME_IDS = ["dark", "pink", "mint", "lavender", "sky", "peach"];
+  var THEME_BG = { dark: "#0c0c0d", pink: "#fff5f7", mint: "#f0faf5", lavender: "#f6f3fd", sky: "#eff7ff", peach: "#fff6ef" };
+  function applyTheme(id, save){
+    if(THEME_IDS.indexOf(id) < 0) id = "dark";
+    document.documentElement.setAttribute("data-theme", id);
+    document.querySelectorAll(".theme-swatch").forEach(function(b){
+      b.setAttribute("aria-checked", String(b.getAttribute("data-theme-value") === id));
+    });
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if(meta) meta.setAttribute("content", THEME_BG[id] || "#0c0c0d");
+    if(save){ try{ localStorage.setItem(LS_THEME_KEY, id); }catch(e){ /* 保存できなくても切り替えは続行 */ } }
+  }
+  (function initTheme(){
+    var saved = null;
+    try{ saved = localStorage.getItem(LS_THEME_KEY); }catch(e){ saved = null; }
+    if(THEME_IDS.indexOf(saved) < 0){
+      // 未選択のときは端末のダーク／ライトに合わせる（ダーク→黒×赤、ライト→白×ピンク）
+      saved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) ? "dark" : "pink";
+    }
+    applyTheme(saved, false);
+  })();
+  document.querySelectorAll(".theme-swatch").forEach(function(b){
+    b.addEventListener("click", function(){ applyTheme(b.getAttribute("data-theme-value"), true); });
+  });
   var READ_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
   var WRITE_SCOPE = "https://www.googleapis.com/auth/youtube";
   var auth = {
