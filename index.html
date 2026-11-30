@@ -571,10 +571,10 @@
       body.on-play .hero{padding-top:6px}
       body.on-play .steps-nav{margin-top:6px}
       #viewPlay{margin-top:10px}
-      #viewPlay .card{padding:20px 14px 22px;margin-bottom:10px}
+      #viewPlay .card{padding:14px 8px 16px;margin-bottom:10px}
       #viewPlay .card .sub{margin-bottom:6px}
-      .player-section{margin:0 auto;max-width:560px;border:0;border-radius:0;background:transparent;padding:10px 2px 4px}
-      .artwork-wrap{position:relative;width:92%;margin:0 auto;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--surface)}
+      .player-section{margin:0 auto;max-width:580px;border:0;border-radius:0;background:transparent;padding:4px 0 2px}
+      .artwork-wrap{position:relative;width:100%;margin:0 auto;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--surface)}
       .artwork-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;color:var(--muted)}
       .artwork-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
       /* アートワーク全面を描くキャンバス：黒地の上に、円周から外向きに伸びる細い棒（バー）の中だけジャケット画像を映し出す */
@@ -588,14 +588,14 @@
       /* 下部固定バーに隠れないための余白（1 選ぶ画面） */
       .bottom-spacer{height:calc(110px + env(safe-area-inset-bottom))}
       .dur-unknown{font-size:11.5px}
-      .now-playing{margin:22px auto 0;text-align:left;width:92%;max-width:92%;box-sizing:border-box}
+      .now-playing{margin:16px auto 0;text-align:left;width:96%;max-width:96%;box-sizing:border-box}
       .now-playing-pos{font-size:12px;font-weight:800;color:var(--red);letter-spacing:.02em;text-align:center;margin-top:16px;line-height:1.4}
       .now-playing-title{font-size:20px;font-weight:800;line-height:1.35;max-width:100%;text-align:left;overflow:hidden;position:relative}
       .np-title-inner{display:block;overflow-wrap:anywhere}
       .now-playing-title.is-marquee .np-title-inner{display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal;will-change:transform;vertical-align:top}
       .now-playing-title.is-clamped .np-title-inner{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
       .now-playing-artist{font-size:14px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere;line-height:1.4;max-width:100%;text-align:left}
-      .seek-wrap{margin:20px auto 0;width:92%}
+      .seek-wrap{margin:16px auto 0;width:96%}
       .seek-bar{width:100%;accent-color:var(--red);height:20px;min-height:20px;cursor:pointer;background:transparent;padding:0;margin:0;display:block;-webkit-appearance:none;appearance:none;--seek-pct:0%}
       .seek-bar:disabled{opacity:.4;cursor:not-allowed}
       /* シークバーは細い線だけ：進んだ部分は赤、残りはグレー塗り。枠なし、つまみは小さく残す */
@@ -605,7 +605,7 @@
       .seek-bar::-moz-range-progress{height:4px;border:0;border-radius:999px;background:var(--red);box-sizing:border-box}
       .seek-bar::-moz-range-thumb{width:12px;height:12px;border-radius:50%;background:var(--red);border:0;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.25)}
       .seek-times{display:flex;justify-content:space-between;font-family:"Archivo",sans-serif;font-size:12px;color:var(--muted);margin-top:2px;line-height:1.3}
-      .player-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px auto 0;width:92%;flex-wrap:nowrap}
+      .player-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:16px auto 0;width:96%;flex-wrap:nowrap}
       .player-btn{width:48px;height:48px;min-width:48px;min-height:48px;border-radius:50%;border:0;background:transparent;color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:20px;padding:0;flex:none}
       .player-btn:disabled{opacity:.35;cursor:not-allowed}
       .player-btn:active{transform:scale(.94)}
