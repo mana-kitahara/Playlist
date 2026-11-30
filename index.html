@@ -645,7 +645,7 @@
       .artwork-wrap{position:relative;width:92%;margin:0 auto;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--surface-2)}
       .artwork-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;color:var(--muted)}
       .artwork-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
-      /* アートワーク全面を描くキャンバス：黒地の上に、波打つ輪の帯の中だけジャケット画像を映し出す */
+      /* アートワーク全面を描くキャンバス：黒地の上に、円周から外向きに伸びる細い棒（バー）の中だけジャケット画像を映し出す */
       .artwork-fx{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
       /* 埋め込みプレイヤー本体は音声再生専用：画面外に配置して一切見せず、タップもできないようにする（display:noneにはしない） */
       .player-frame-wrap{position:fixed;left:0;bottom:0;width:80px;height:45px;overflow:hidden;opacity:.01;pointer-events:none;z-index:-1}
@@ -1611,27 +1611,19 @@
     });
     syncSpectrum();
   }
-  /* ---------- 波打つ輪の帯（再生画面アートワーク） ----------
-     アートワーク全面は黒。ジャケット画像は全面には表示せず、中央も黒いまま。
-     ジャケットが見えるのは、大きく波打つ「輪の帯」の内側だけ：帯の形に切り取った
-     位置の画像が、そのまま帯の中に映し出される（帯の外側も内側も全部黒）。
-     輪はアートワークの高さの8〜9割の大きさで、輪郭は大きくうねりながら
-     細かく鋭いギザギザに波打つ。棒や線は描かず、帯の形そのものがスペクトラム。
+  /* ---------- 円形スペクトラム（再生画面アートワーク） ----------
+     アートワーク全面は黒で、中央の円の内側も黒いまま（空洞）。
+     円周から外向きに、細い棒（バー）が放射状に約90本並ぶ。棒の長さはバラバラに
+     変化し、たまに長い棒が混ざる。土台の円の線は描かず、棒の内側の端が円を形作る。
+     棒の中身は、その位置のジャケット画像を棒の形に切り抜いたもの（色のグラデーション
+     や単色塗りではなく、画像そのものが棒の中に映る）。
      ※ YouTube埋め込みの音声は仕組み上 Web Audio API で解析できないため、実際の
-       周波数データではなく、再生中だけ音楽らしく揺れる疑似モーションで形を変える。
+       周波数データではなく、再生中だけ音楽らしく揺れる疑似モーションで長さを変える。
      再生中だけ動き、一時停止ではその形のまま止まる。 */
-  var SPEC_BANDS = 96;
-  var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0 };
-  for(var specI = 0; specI < SPEC_BANDS; specI++){ spec.bands.push(0.12); spec.targets.push(0.12); }
+  var SPEC_BARS = 90;
+  var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0, spikeTimer: 0 };
+  for(var specI = 0; specI < SPEC_BARS; specI++){ spec.bands.push(0.12); spec.targets.push(0.12); }
   function specCanvas(){ return $("artworkFx"); }
-  function specBandAt(theta){
-    var pos = (theta / (Math.PI * 2)) * SPEC_BANDS;
-    var fl = Math.floor(pos);
-    var i = ((fl % SPEC_BANDS) + SPEC_BANDS) % SPEC_BANDS;
-    var f = pos - fl;
-    var a = spec.bands[i], b = spec.bands[(i + 1) % SPEC_BANDS];
-    return a + (b - a) * f; /* 直線補間：バンドの境目が尖って、細かいギザギザになる */
-  }
   function specResize(){
     var cv = specCanvas(); if(!cv) return;
     var w = cv.clientWidth, h = cv.clientHeight;
@@ -1648,60 +1640,43 @@
     if(!ctx) return;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    /* 土台は全面まっ黒。ジャケット画像は全面には出さず、波打つ輪の帯の中だけに映す */
+    /* 土台は全面まっ黒。ジャケット画像は全面には出さず、放射状の棒（バー）の中だけに映す */
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
     var cx = w / 2, cy = h / 2;
     var H = Math.min(w, h); /* 16:9 なので実質アートワークの高さ */
-    var R0 = H * 0.375;                      /* 輪の中心線の半径。波の張り出し込みで輪の広がりは高さの8〜9割になる */
-    var halfBand = Math.max(2.5, H * 0.027); /* 帯の太さの半分 */
-    var maxR = H * 0.494;                    /* 上下にはみ出さない上限 */
-    var t = spec.t;
-    /* 輪の中心線の半径：大きくうねる低周波＋バンド由来の鋭いトゲ＋細かい波 */
-    function radiusAt(th){
-      var band = specBandAt(th + t * 0.25); /* ゆっくり回転させて表情を変える */
-      var spike = Math.pow(band, 1.6);      /* 山を尖らせ、谷を広くする */
-      var off = (spike - 0.38) * (spike >= 0.38 ? 0.075 : 0.19); /* 外への張り出しは控えめ、内への食い込みは深く */
-      var r = R0 + H * (
-        off
-        + 0.020 * Math.sin(3 * th - t * 0.9)
-        + 0.014 * Math.sin(5 * th + t * 0.7)
-        + 0.009 * Math.sin(8 * th - t * 1.3)
-        + 0.004 * Math.sin(61 * th + t * 5.3)
-        + 0.003 * Math.sin(113 * th - t * 8.1));
-      return Math.min(r, maxR);
-    }
-    var N = 512;
-    var outer = [], inner = [];
-    for(var i = 0; i < N; i++){
-      var th = (i / N) * Math.PI * 2;
-      var rc = radiusAt(th);
-      var ro = Math.min(rc + halfBand, maxR);
-      var ri = Math.max(rc - halfBand, H * 0.05);
-      var cos = Math.cos(th), sin = Math.sin(th);
-      outer.push([cx + cos * ro, cy + sin * ro]);
-      inner.push([cx + cos * ri, cy + sin * ri]);
-    }
-    /* 帯の形（外周と内周に囲まれた輪）をパスにし、その内側だけにジャケットを映す。
-       点は直線でつなぐ：曲線で丸めず、鋭いギザギザの輪郭にする */
+    var R0 = H * 0.295;          /* 棒の内側の端が並ぶ円の半径。土台の円の線は描かず、この端の並びが円を形作る */
+    var maxR = H * 0.494;        /* 上下にはみ出さない上限 */
+    var step = (Math.PI * 2) / SPEC_BARS;
+    var halfGap = step * 0.30;   /* 棒の太さは間隔の約4割。残りは隙間にする */
+    /* 全ての棒を1つのパスにする：各棒は内側の端（半径R0）から外向きに伸びる細長い四角形。
+       棒同士は重ならないので、そのままクリップしてジャケット画像を流し込める */
     ctx.beginPath();
-    ctx.moveTo(outer[0][0], outer[0][1]);
-    for(var a = 1; a < N; a++) ctx.lineTo(outer[a][0], outer[a][1]);
-    ctx.closePath();
-    ctx.moveTo(inner[0][0], inner[0][1]);
-    for(var b = 1; b < N; b++) ctx.lineTo(inner[b][0], inner[b][1]);
-    ctx.closePath();
+    for(var i = 0; i < SPEC_BARS; i++){
+      var th = i * step - Math.PI / 2;
+      var band = spec.bands[i];
+      /* 長さ：普段は短めにばらつき、値が大きい棒だけぐっと長く伸びる */
+      var len = H * (0.016 + Math.pow(band, 2.1) * 0.175);
+      var ro = Math.min(R0 + len, maxR);
+      var a1 = th - halfGap, a2 = th + halfGap;
+      var c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2);
+      ctx.moveTo(cx + c1 * R0, cy + s1 * R0);
+      ctx.lineTo(cx + c1 * ro, cy + s1 * ro);
+      ctx.lineTo(cx + c2 * ro, cy + s2 * ro);
+      ctx.lineTo(cx + c2 * R0, cy + s2 * R0);
+      ctx.closePath();
+    }
     ctx.save();
-    ctx.clip("evenodd");
+    ctx.clip();
     var img = $("nowArtwork");
     if(img && img.getAttribute("src") && img.complete && img.naturalWidth > 0){
-      /* 全面表示（object-fit: cover）と同じ位置・大きさで描くので、帯の位置の絵がそのまま帯に映る */
+      /* 全面表示（object-fit: cover）と同じ位置・大きさで描くので、棒の位置の絵がそのまま棒の中に映る */
       var iw = img.naturalWidth, ih = img.naturalHeight;
       var sc = Math.max(w / iw, h / ih);
       var dw = iw * sc, dh = ih * sc;
       ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
     } else {
-      /* 画像の読み込み前は、帯の場所だけうっすら見えるようにしておく */
+      /* 画像の読み込み前は、棒の場所だけうっすら見えるようにしておく */
       ctx.fillStyle = "#17171b";
       ctx.fillRect(0, 0, w, h);
     }
@@ -1710,22 +1685,31 @@
   function specUpdateBands(dt){
     spec.targetTimer -= dt;
     spec.beatTimer -= dt;
+    spec.spikeTimer -= dt;
     if(spec.beatTimer <= 0){
       spec.beatTimer = 0.42 + Math.random() * 0.25;
-      /* ビートっぽく、一部のバンドをランダムに跳ねさせる */
-      for(var b = 0; b < SPEC_BANDS; b++){
-        if(Math.random() < 0.4) spec.targets[b] = 0.55 + Math.random() * 0.45;
+      /* ビートっぽく、一部の棒をランダムに跳ねさせる */
+      for(var b = 0; b < SPEC_BARS; b++){
+        if(Math.random() < 0.28) spec.targets[b] = 0.45 + Math.random() * 0.4;
+      }
+    }
+    if(spec.spikeTimer <= 0){
+      spec.spikeTimer = 0.9 + Math.random() * 1.4;
+      /* たまに1〜3本だけ、ぐっと長い棒を混ぜる */
+      var n = 1 + Math.floor(Math.random() * 3);
+      for(var s = 0; s < n; s++){
+        spec.targets[Math.floor(Math.random() * SPEC_BARS)] = 0.93 + Math.random() * 0.07;
       }
     }
     if(spec.targetTimer <= 0){
       spec.targetTimer = 0.13;
-      for(var i = 0; i < SPEC_BANDS; i++){
-        var nt = spec.targets[i] + (Math.random() - 0.5) * 0.6;
+      for(var i = 0; i < SPEC_BARS; i++){
+        var nt = spec.targets[i] + (Math.random() - 0.56) * 0.55; /* 低めに寄せて、短い棒を多めにする */
         spec.targets[i] = Math.max(0.03, Math.min(1, nt));
       }
     }
     var k = Math.min(1, dt * 9);
-    for(var j = 0; j < SPEC_BANDS; j++){
+    for(var j = 0; j < SPEC_BARS; j++){
       spec.bands[j] += (spec.targets[j] - spec.bands[j]) * k;
     }
   }
@@ -1769,7 +1753,7 @@
   var artImgForSpec = $("nowArtwork");
   if(artImgForSpec){
     artImgForSpec.addEventListener("load", function(){
-      /* 曲切り替え直後は画像の読み込み完了が描画より遅れることがあるので、読み込めたら帯へ映し直す */
+      /* 曲切り替え直後は画像の読み込み完了が描画より遅れることがあるので、読み込めたら棒へ映し直す */
       specResize();
       if(!spec.running) specDraw();
     });
@@ -2258,7 +2242,6 @@
     renderResult();
     var tfNew = $("tracklistFold"); if(tfNew) tfNew.open = false; // 曲一覧は最初は収納状態
     goToStep(3);
-    showStatus("ミックスを作成しました（" + out.length + " 曲）");
   }
 
   /* ---------- 3画面の切り替え ---------- */
