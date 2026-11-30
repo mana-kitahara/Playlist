@@ -2692,7 +2692,6 @@
         if(!tracks.length){
           pl.included = false;
           pl._deselectOnLoad = false;
-          pl._burstOnLoad = false;
           persistSelection();
           if(!updatePlaylistCard(pl)) renderPlaylists();
           if(!silent) showStatus("「" + pl.name + "」に曲がありませんでした");
@@ -2702,20 +2701,18 @@
         pl.tracksLoaded = true;
         pl.count = tracks.length;
         // 読み込み中に「全解除」された場合は、読み終わっても選択しない
-        if(pl._deselectOnLoad){ pl.included = false; pl._deselectOnLoad = false; pl._burstOnLoad = false; }
+        if(pl._deselectOnLoad){ pl.included = false; pl._deselectOnLoad = false; }
         else { pl.included = true; }
         pl._totalsCache = null;
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
-        // 選択が決まったらテーマ色のパーティクル（自動復元の読み込みでは出さない。全選択経由は _burstOnLoad で許可）
-        if(pl.included && (!silent || pl._burstOnLoad)){ pl._burstOnLoad = false; burstForPlaylist(pl); }
+        // パーティクルは読み込み完了時には出さない（タップ／全選択の押下時点で既に出している）
         if(!silent && pl.included) showStatus("「" + pl.name + "」を選択しました（" + tracks.length + " 曲）");
         if(done) done();
       }).catch(function(err){
         pl.loading = false;
         pl.included = false;
         pl._deselectOnLoad = false;
-        pl._burstOnLoad = false;
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
         showStatus(err.message || "曲の読み込みに失敗しました");
@@ -2783,7 +2780,7 @@
     state.playlists.forEach(function(p){ if(p.ytId === listId) existing = p; });
     if(existing){
       $("plName").value = ""; $("plTracks").value = "";
-      if(existing.tracksLoaded === false && !existing.loading){ loadPlaylistTracks(existing); }
+      if(existing.tracksLoaded === false && !existing.loading){ burstForPlaylist(existing); loadPlaylistTracks(existing); }
       else if(!existing.included){
         existing.included = true; persistSelection();
         if(!updatePlaylistCard(existing)) renderPlaylists();
@@ -2808,6 +2805,7 @@
       state.playlists.push(entry);
       renderPlaylists();
       $("plName").value = ""; $("plTracks").value = "";
+      burstForPlaylist(entry);
       loadPlaylistTracks(entry, null, false);
     }).catch(function(){
       showStatus("そのプレイリストを読み込めませんでした。URLや公開設定を確認してください");
@@ -2889,16 +2887,15 @@
     var rest = state.playlists.filter(function(p){ return !p.included; });
     if(!rest.length){ return; }
     var needLoad = [];
-    var burstNow = [];
     rest.forEach(function(p){
-      if(p.loading){ p._deselectOnLoad = false; p._burstOnLoad = true; return; }
-      if(p.tracksLoaded === false){ p._burstOnLoad = true; needLoad.push(p); }
-      else { p.included = true; burstNow.push(p); }
+      if(p.loading){ p._deselectOnLoad = false; return; }
+      if(p.tracksLoaded === false){ needLoad.push(p); }
+      else { p.included = true; }
     });
     persistSelection();
     syncPlaylistCards();
-    // 全選択でも各カードから控えめに星を少しずつずらして出す（出しすぎないよう上限つき）
-    burstNow.slice(0, 12).forEach(function(p, i){
+    // パーティクルは読み込み完了を待たず、押した瞬間に各カードから出す（少しずつずらして・上限つき）
+    rest.slice(0, 12).forEach(function(p, i){
       setTimeout(function(){ burstForPlaylist(p, 4); }, i * 55);
     });
     if(needLoad.length) loadSequential(needLoad, 0, true);
@@ -2908,7 +2905,7 @@
   $("deselectAllBtn").addEventListener("click", function(){
     var changed = false;
     state.playlists.forEach(function(p){
-      if(p.loading){ p._burstOnLoad = false; if(!p._deselectOnLoad){ p._deselectOnLoad = true; changed = true; } }
+      if(p.loading){ if(!p._deselectOnLoad){ p._deselectOnLoad = true; changed = true; } }
       else if(p.included){ p.included = false; changed = true; }
     });
     if(!changed) return;
@@ -3204,7 +3201,9 @@
       state.playlists.forEach(function(p){ if(p.id===id1) target = p; });
       if(!target || target.loading) return;
       if(target.tracksLoaded === false && !target.included){
-        // YouTubeのプレイリストは、初めて選ぶときに曲を読み込む
+        // YouTubeのプレイリストは、初めて選ぶときに曲を読み込む。
+        // パーティクルは読み込み完了を待たず、タップした瞬間にカードから出す
+        burstForPlaylist(target);
         loadPlaylistTracks(target);
         return;
       }
