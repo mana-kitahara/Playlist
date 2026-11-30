@@ -415,6 +415,9 @@
       }
       .pl-head-btn:active{transform:scale(.97)}
       .pl-head-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
+      /* 選択時のパーティクル（テーマ色の粒がカードからふわっと飛ぶ・タップ操作は妨げない） */
+      .particle-layer{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden}
+      .particle-dot{position:fixed;border-radius:50%;pointer-events:none;will-change:transform,opacity;box-shadow:0 1px 5px rgba(0,0,0,.12)}
 
       /* mix settings */
       .seg{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -1646,6 +1649,90 @@
       el.textContent = msg; el.hidden = false;
     });
   }
+  /* ---------- 選択時のパーティクル（今のテーマカラーの粒がカードからふわっと飛ぶ） ----------
+     選択が決まった後に DOM を少し足すだけの軽い演出。タップ判定や選択処理には一切触れず、
+     pointer-events:none の固定レイヤー上で Web Animations で飛ばして自動で消す。
+     選択を外したときは呼ばない。動きを減らす設定（prefers-reduced-motion）では出さない。 */
+  var PARTICLE_COLORS = {
+    dark: ["#ff3b30", "#ff6b62", "#ff9d97", "#ffd9d6"],
+    pink: ["#db3a78", "#f06ba0", "#f9a8c9", "#ffd9e8"],
+    mint: ["#0c8a5f", "#2fbb8a", "#7fdcb8", "#d2f5e6"],
+    lavender: ["#7a4fd3", "#9d7de8", "#c4aef5", "#eadfff"],
+    sky: ["#0f76c4", "#3d9be0", "#8ac6f5", "#dcf0ff"],
+    peach: ["#cf5216", "#e87c3d", "#f7ab7d", "#ffe3cf"]
+  };
+  var particleLayer = null;
+  function getParticleLayer(){
+    if(particleLayer && document.body.contains(particleLayer)) return particleLayer;
+    particleLayer = document.createElement("div");
+    particleLayer.className = "particle-layer";
+    particleLayer.setAttribute("aria-hidden", "true");
+    document.body.appendChild(particleLayer);
+    return particleLayer;
+  }
+  function spawnParticles(cardEl, optX, optY, count){
+    try{
+      if(!cardEl) return;
+      if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      var layer = getParticleLayer();
+      if(layer.childElementCount > 120) return; /* 出しすぎ防止（軽さ優先） */
+      var rect = cardEl.getBoundingClientRect();
+      if(!rect.width && !rect.height) return;
+      var hasPoint = typeof optX === "number" && typeof optY === "number" && (optX !== 0 || optY !== 0);
+      var ox = hasPoint ? optX : rect.left + rect.width / 2;
+      var oy = hasPoint ? optY : rect.top + rect.height / 2;
+      var theme = document.documentElement.getAttribute("data-theme") || "pink";
+      var colors = PARTICLE_COLORS[theme] || PARTICLE_COLORS.pink;
+      var n = count || 14;
+      for(var i = 0; i < n; i++){
+        var dot = document.createElement("span");
+        var size = 4 + Math.random() * 6;
+        dot.className = "particle-dot";
+        dot.style.left = ox + "px";
+        dot.style.top = oy + "px";
+        dot.style.width = size + "px";
+        dot.style.height = size + "px";
+        dot.style.background = colors[i % colors.length];
+        layer.appendChild(dot);
+        var angle = Math.random() * Math.PI * 2;
+        var dist = 42 + Math.random() * 78;
+        var dx = Math.cos(angle) * dist;
+        var dy = Math.sin(angle) * dist - 34; /* 上向きにふわっと広がる */
+        var dur = 560 + Math.random() * 380;
+        var delay = Math.random() * 60;
+        var removeDot = (function(el){
+          return function(){ if(el.parentNode) el.parentNode.removeChild(el); };
+        })(dot);
+        if(dot.animate){
+          var anim = dot.animate([
+            { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
+            { transform: "translate(calc(-50% + " + (dx * 0.72) + "px), calc(-50% + " + (dy * 0.72) + "px)) scale(.8)", opacity: .85, offset: .62 },
+            { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + (dy - 16) + "px)) scale(.35)", opacity: 0 }
+          ], { duration: dur, delay: delay, easing: "cubic-bezier(.17,.67,.35,1)", fill: "both" });
+          anim.onfinish = removeDot;
+          anim.oncancel = removeDot;
+          setTimeout(removeDot, dur + delay + 150); /* 念のための後片付け */
+        } else {
+          /* WAAPI非対応時のフォールバック：トランジションで同じ飛び方を再現 */
+          dot.style.transform = "translate(-50%,-50%) scale(1)";
+          dot.style.opacity = "1";
+          dot.style.transition = "transform " + dur + "ms cubic-bezier(.17,.67,.35,1), opacity " + dur + "ms ease-out";
+          (function(d, x2, y2){
+            requestAnimationFrame(function(){
+              d.style.transform = "translate(calc(-50% + " + x2 + "px), calc(-50% + " + y2 + "px)) scale(.35)";
+              d.style.opacity = "0";
+            });
+          })(dot, dx, dy - 16);
+          setTimeout(removeDot, dur + 150);
+        }
+      }
+    }catch(e){ /* 演出で失敗しても選択処理は止めない */ }
+  }
+  function burstForPlaylist(pl, optX, optY, count){
+    if(!pl) return;
+    var el = document.querySelector('[data-toggle-pl="' + pl.id + '"]');
+    if(el) spawnParticles(el, optX, optY, count);
+  }
   function download(filename, text, mime){
     var blob = new Blob([text], {type:(mime||"text/plain") + ";charset=utf-8"});
     var url = URL.createObjectURL(blob);
@@ -2326,6 +2413,7 @@
         if(!tracks.length){
           pl.included = false;
           pl._deselectOnLoad = false;
+          pl._burstOnLoad = false;
           persistSelection();
           if(!updatePlaylistCard(pl)) renderPlaylists();
           if(!silent) showStatus("「" + pl.name + "」に曲がありませんでした");
@@ -2335,17 +2423,20 @@
         pl.tracksLoaded = true;
         pl.count = tracks.length;
         // 読み込み中に「全解除」された場合は、読み終わっても選択しない
-        if(pl._deselectOnLoad){ pl.included = false; pl._deselectOnLoad = false; }
+        if(pl._deselectOnLoad){ pl.included = false; pl._deselectOnLoad = false; pl._burstOnLoad = false; }
         else { pl.included = true; }
         pl._totalsCache = null;
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
+        // 選択が決まったらテーマ色のパーティクル（自動復元の読み込みでは出さない。全選択経由は _burstOnLoad で許可）
+        if(pl.included && (!silent || pl._burstOnLoad)){ pl._burstOnLoad = false; burstForPlaylist(pl); }
         if(!silent && pl.included) showStatus("「" + pl.name + "」を選択しました（" + tracks.length + " 曲）");
         if(done) done();
       }).catch(function(err){
         pl.loading = false;
         pl.included = false;
         pl._deselectOnLoad = false;
+        pl._burstOnLoad = false;
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
         showStatus(err.message || "曲の読み込みに失敗しました");
@@ -2417,6 +2508,7 @@
       else if(!existing.included){
         existing.included = true; persistSelection();
         if(!updatePlaylistCard(existing)) renderPlaylists();
+        burstForPlaylist(existing);
         showStatus("「" + existing.name + "」を選択しました");
       }
       else showStatus("「" + existing.name + "」はすでに一覧にあります");
@@ -2518,13 +2610,18 @@
     var rest = state.playlists.filter(function(p){ return !p.included; });
     if(!rest.length){ return; }
     var needLoad = [];
+    var burstNow = [];
     rest.forEach(function(p){
-      if(p.loading){ p._deselectOnLoad = false; return; }
-      if(p.tracksLoaded === false){ needLoad.push(p); }
-      else { p.included = true; }
+      if(p.loading){ p._deselectOnLoad = false; p._burstOnLoad = true; return; }
+      if(p.tracksLoaded === false){ p._burstOnLoad = true; needLoad.push(p); }
+      else { p.included = true; burstNow.push(p); }
     });
     persistSelection();
     syncPlaylistCards();
+    // 全選択でも各カードから小さめのパーティクルを少しずつずらして出す（出しすぎないよう上限つき）
+    burstNow.slice(0, 12).forEach(function(p, i){
+      setTimeout(function(){ burstForPlaylist(p, undefined, undefined, 8); }, i * 55);
+    });
     if(needLoad.length) loadSequential(needLoad, 0, true);
   });
 
@@ -2532,7 +2629,7 @@
   $("deselectAllBtn").addEventListener("click", function(){
     var changed = false;
     state.playlists.forEach(function(p){
-      if(p.loading){ if(!p._deselectOnLoad){ p._deselectOnLoad = true; changed = true; } }
+      if(p.loading){ p._burstOnLoad = false; if(!p._deselectOnLoad){ p._deselectOnLoad = true; changed = true; } }
       else if(p.included){ p.included = false; changed = true; }
     });
     if(!changed) return;
@@ -2835,6 +2932,8 @@
       target.included = !target.included;
       persistSelection();
       if(!updatePlaylistCard(target)) renderPlaylists();
+      // 選択したときだけ、タップした場所からテーマ色のパーティクルを出す（解除時は出さない）
+      if(target.included) burstForPlaylist(target, e.clientX, e.clientY);
     }
     if(t.hasAttribute("data-del-pl")){
       var delId = +t.getAttribute("data-del-pl");
