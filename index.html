@@ -1957,7 +1957,7 @@
   }
   /* ---------- プレイリストのフォルダ分け（フォルダ方式：1つのリストは1つのフォルダだけ。端末に保存して次回も引き継ぐ） ---------- */
   var LS_GROUPS_KEY = "ytmixer_groups";
-  var groupsState = { list: [], assign: {} }; // list: [{id,name}] / assign: プレイリストキー → フォルダID
+  var groupsState = { list: [], assign: {}, weights: {} }; // list: [{id,name}] / assign: プレイリストキー → フォルダID / weights: フォルダID → 選択された回数（チップの並び順用）
   try{
     var savedGroups = JSON.parse(localStorage.getItem(LS_GROUPS_KEY) || "null");
     if(savedGroups && typeof savedGroups === "object"){
@@ -1965,8 +1965,14 @@
         groupsState.list = savedGroups.list.filter(function(g){ return g && typeof g.id === "string" && typeof g.name === "string"; });
       }
       if(savedGroups.assign && typeof savedGroups.assign === "object" && !Array.isArray(savedGroups.assign)) groupsState.assign = savedGroups.assign;
+      if(savedGroups.weights && typeof savedGroups.weights === "object" && !Array.isArray(savedGroups.weights)){
+        Object.keys(savedGroups.weights).forEach(function(k){
+          var w = savedGroups.weights[k];
+          if(typeof w === "number" && isFinite(w) && w > 0) groupsState.weights[k] = Math.floor(w);
+        });
+      }
     }
-  }catch(e){ groupsState = { list: [], assign: {} }; }
+  }catch(e){ groupsState = { list: [], assign: {}, weights: {} }; }
   var activeGroupFilter = "all"; // "all"=すべて / "none"=未分類 / それ以外はフォルダID
   var assignTargetId = null;     // 振り分けパネルの対象（プレイリストID）
   function persistGroups(){
@@ -1984,6 +1990,41 @@
     var ok = false;
     groupsState.list.forEach(function(x){ if(x.id === g) ok = true; });
     return ok ? g : null; // 既に消えたフォルダへの振り分けは未分類として扱う
+  }
+  function groupById(id){
+    var found = null;
+    groupsState.list.forEach(function(g){ if(g.id === id) found = g; });
+    return found;
+  }
+  /* ---------- フォルダの重み（よく選ばれるフォルダほどチップが前に来る・常時オン） ---------- */
+  function groupWeight(gid){
+    var w = groupsState.weights[gid];
+    return (typeof w === "number" && isFinite(w) && w > 0) ? w : 0;
+  }
+  // プレイリストが選択されたら、そのフォルダの重みを+1して端末に保存する。
+  // ここではチップの並びは変えない（並べ替えの反映は画面の切り替わり目だけ）
+  function bumpFolderWeight(pl){
+    var gid = playlistGroupId(pl);
+    if(!gid) return;
+    groupsState.weights[gid] = groupWeight(gid) + 1;
+    persistGroups();
+  }
+  // チップの表示順の控え（スナップショット）。操作の最中に renderGroupBar が何度呼ばれても
+  // この順のまま描くので、選択のたびにチップが動くことはない
+  var groupChipOrder = null;
+  function currentChipOrder(){
+    var ids = [], seen = {};
+    function push(id){ if(id && !seen[id]){ seen[id] = true; ids.push(id); } }
+    if(groupChipOrder) groupChipOrder.forEach(function(id){ if(groupById(id)) push(id); });
+    groupsState.list.forEach(function(g){ push(g.id); }); // 控えに無い新規フォルダは末尾に足す
+    return ids;
+  }
+  // 並べ替えの反映タイミング：「選ぶ」画面の表示時とミックス作成後だけ呼ぶ。
+  // 重みの大きい順に並べ替え、同点は今の並びを維持する（安定ソート）
+  function refreshGroupChipOrder(){
+    var ids = currentChipOrder();
+    ids.sort(function(a, b){ return groupWeight(b) - groupWeight(a); });
+    groupChipOrder = ids;
   }
   function nonHiddenPlaylists(){ return state.playlists.filter(function(p){ return !isHidden(p); }); }
   // グリッドに表示するもの：非表示を除き、選択中のフォルダで絞り込む（選択状態そのものは全体で保持される）
@@ -2003,7 +2044,10 @@
     if(activeGroupFilter !== "all" && activeGroupFilter !== "none" && !currentFilterGroup()) activeGroupFilter = "all";
     var html = '<button class="g-chip' + (activeGroupFilter === "all" ? " on" : "") + '" type="button" data-gfilter="all">すべて</button>';
     html += '<button class="g-chip' + (activeGroupFilter === "none" ? " on" : "") + '" type="button" data-gfilter="none">未分類</button>';
-    groupsState.list.forEach(function(g){
+    // 「すべて」「未分類」は先頭に固定し、その後ろは控えてある表示順（重み順）で並べる
+    currentChipOrder().forEach(function(gid){
+      var g = groupById(gid);
+      if(!g) return;
       html += '<button class="g-chip' + (activeGroupFilter === g.id ? " on" : "") + '" type="button" data-gfilter="' + esc(g.id) + '">' + esc(g.name) + '</button>';
     });
     html += '<button class="g-chip new" type="button" data-gnew="1">＋新規</button>';
@@ -2157,6 +2201,7 @@
       // フォルダを消してもプレイリスト自体は消さず、振り分けだけ外れて未分類に戻る（確認は出さない）
       groupsState.list = groupsState.list.filter(function(x){ return x.id !== g.id; });
       Object.keys(groupsState.assign).forEach(function(k){ if(groupsState.assign[k] === g.id) delete groupsState.assign[k]; });
+      delete groupsState.weights[g.id];
       persistGroups();
       activeGroupFilter = "all";
       closeAssignPanel();
@@ -2686,6 +2731,7 @@
     if(state.dedupe) out = dedupeTracks(out);
     state.lastDedupeRemoved = state.dedupe ? (beforeDedupe - out.length) : 0;
     state.result = out;
+    refreshGroupChipOrder(); // ミックス作成後も並べ替えの反映タイミング（チップの見た目は「選ぶ」画面に戻ったときに変わる）
     pendingMixAutoplay = true; // このボタンのタップをきっかけに、再生画面へ移ったら先頭の曲から自動で流す
     renderResult();
     var tfNew = $("tracklistFold"); if(tfNew) tfNew.open = false; // 曲一覧は最初は収納状態
@@ -2717,6 +2763,9 @@
     $("viewSelect").hidden = n !== 1;
     $("viewMix").hidden = n !== 2;
     $("viewPlay").hidden = n !== 3;
+    // フォルダチップの重み順への並べ替えは、「選ぶ」画面を表示するこのタイミングでだけ反映する
+    // （選択操作の最中にチップが動かないようにするため）
+    if(n === 1){ refreshGroupChipOrder(); renderGroupBar(); }
     document.body.classList.toggle("on-play", n === 3);
     var hs = $("heroStats"); if(hs) hs.hidden = (n === 3);
     document.querySelectorAll("[data-goto-step]").forEach(function(b){
@@ -3092,6 +3141,7 @@
         if(!tracks.length){
           pl.included = false;
           pl._deselectOnLoad = false;
+          pl._countOnLoad = false;
           persistSelection();
           if(!updatePlaylistCard(pl)) renderPlaylists();
           if(!silent) showStatus("「" + pl.name + "」に曲がありませんでした");
@@ -3105,6 +3155,10 @@
         else { pl.included = true; }
         // 読み込み中に非表示にされた場合は、選択状態にしない
         if(isHidden(pl)) pl.included = false;
+        // ユーザーの操作（タップ／全選択）で読み込み始めたものが選択状態になったら、そのフォルダの重みを+1する。
+        // 前回選択の復元読み込みでは _countOnLoad が付いていないので数えない
+        if(pl.included && pl._countOnLoad) bumpFolderWeight(pl);
+        pl._countOnLoad = false;
         pl._totalsCache = null;
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
@@ -3114,6 +3168,7 @@
         pl.loading = false;
         pl.included = false;
         pl._deselectOnLoad = false;
+        pl._countOnLoad = false;
         persistSelection();
         if(!updatePlaylistCard(pl)) renderPlaylists();
         showStatus(err.message || "曲の読み込みに失敗しました");
@@ -3183,9 +3238,9 @@
       // 非表示中だったものをURLで追加し直した場合は、表示に戻す
       if(isHidden(existing)) unhidePlaylist(plKey(existing));
       $("plName").value = ""; $("plTracks").value = "";
-      if(existing.tracksLoaded === false && !existing.loading){ burstForPlaylist(existing); loadPlaylistTracks(existing); }
+      if(existing.tracksLoaded === false && !existing.loading){ existing._countOnLoad = true; burstForPlaylist(existing); loadPlaylistTracks(existing); }
       else if(!existing.included){
-        existing.included = true; persistSelection();
+        existing.included = true; bumpFolderWeight(existing); persistSelection();
         if(!updatePlaylistCard(existing)) renderPlaylists();
         burstForPlaylist(existing);
       }
@@ -3292,9 +3347,9 @@
     if(!rest.length){ return; }
     var needLoad = [];
     rest.forEach(function(p){
-      if(p.loading){ p._deselectOnLoad = false; return; }
-      if(p.tracksLoaded === false){ needLoad.push(p); }
-      else { p.included = true; }
+      if(p.loading){ p._deselectOnLoad = false; p._countOnLoad = true; return; }
+      if(p.tracksLoaded === false){ p._countOnLoad = true; needLoad.push(p); }
+      else { p.included = true; bumpFolderWeight(p); } // 全選択でも対象分だけフォルダの重みを+1する
     });
     persistSelection();
     syncPlaylistCards();
@@ -3693,6 +3748,7 @@
       if(target.tracksLoaded === false && !target.included){
         // YouTubeのプレイリストは、初めて選ぶときに曲を読み込む。
         // パーティクルは読み込み完了を待たず、タップした瞬間にカードから出す
+        target._countOnLoad = true; // 読み込み完了して選択状態になったら、フォルダの重みを+1する
         burstForPlaylist(target);
         loadPlaylistTracks(target);
         return;
@@ -3701,7 +3757,7 @@
       persistSelection();
       if(!updatePlaylistCard(target)) renderPlaylists();
       // 選択したときだけ、カード外枠の上部からテーマ色のパーティクルを出す（解除時は出さない）
-      if(target.included) burstForPlaylist(target);
+      if(target.included){ bumpFolderWeight(target); burstForPlaylist(target); }
     }
     if(t.hasAttribute("data-del-pl")){
       var delId = +t.getAttribute("data-del-pl");
@@ -3720,6 +3776,7 @@
   });
 
   syncLoopBtn();
+  refreshGroupChipOrder(); // 初回表示も、保存済みの重み順でチップを並べる
   renderPlaylists();
   renderHiddenList();
   renderResult();
