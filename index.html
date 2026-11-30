@@ -420,6 +420,7 @@
         text-decoration:underline;text-underline-offset:3px;
       }
       .g-text-btn.danger{color:var(--red)}
+      .g-text-btn.push-right{margin-left:auto}
       .g-text-btn:active{transform:scale(.97)}
       /* フォルダ作成／名前変更のインライン入力行 */
       .group-form{display:flex;gap:7px;margin-top:8px}
@@ -908,6 +909,7 @@
               <div class="group-manage" id="groupManage" hidden>
                 <button class="g-text-btn" type="button" id="groupRenameBtn">名前を変更</button>
                 <button class="g-text-btn danger" type="button" id="groupDeleteBtn">フォルダを削除</button>
+                <button class="g-text-btn push-right" type="button" id="groupSelectAllBtn">フォルダ内を全選択</button>
               </div>
               <div class="group-form" id="groupCreateForm" hidden>
                 <input type="text" id="groupCreateInput" placeholder="フォルダ名" autocomplete="off" maxlength="30" aria-label="新しいフォルダ名" />
@@ -3285,7 +3287,7 @@
   });
 
   /* 全選択：表示中（フォルダで絞り込んだ後）のものをまとめて選ぶ（非表示中のものは対象にしない。未読み込みのYouTubeリストは曲を読み込みながら） */
-  $("selectAllBtn").addEventListener("click", function(){
+  function selectAllShown(){
     var rest = shownPlaylists().filter(function(p){ return !p.included; });
     if(!rest.length){ return; }
     var needLoad = [];
@@ -3301,7 +3303,11 @@
       setTimeout(function(){ burstForPlaylist(p, 4); }, i * 55);
     });
     if(needLoad.length) loadSequential(needLoad, 0, true);
-  });
+  }
+  $("selectAllBtn").addEventListener("click", selectAllShown);
+  /* フォルダ管理行の「フォルダ内を全選択」：フォルダ選択中は表示中＝そのフォルダ内だけなので、同じ処理でそのまま選べる */
+  var groupSelectAllBtn = $("groupSelectAllBtn");
+  if(groupSelectAllBtn) groupSelectAllBtn.addEventListener("click", selectAllShown);
 
   /* 全解除：表示中（フォルダで絞り込んだ後）の選択を外す（読み込み中のものは、読み終わっても選択しない） */
   $("deselectAllBtn").addEventListener("click", function(){
