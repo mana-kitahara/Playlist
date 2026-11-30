@@ -436,6 +436,7 @@
       }
       .ga-opt:active{transform:scale(.96)}
       .ga-opt.current{border-color:var(--red);background:var(--red-soft);color:var(--ink)}
+      .ga-opt.ga-remove{border-color:var(--red);color:var(--red)}
       .ga-opt.ga-cancel{background:transparent;color:var(--muted)}
       /* 振り分けパネル内の新規フォルダ作成行（入力欄＋作成ボタン） */
       .group-assign .ga-new-form{margin-top:10px}
@@ -2047,7 +2048,10 @@
     var panel = $("groupAssignPanel");
     if(!panel) return;
     var cur = playlistGroupId(pl);
-    var opts = '<button class="ga-opt' + (cur === null ? " current" : "") + '" type="button" data-gassign="none">未分類' + (cur === null ? " ✓" : "") + '</button>';
+    // フォルダに入っているものには「外す」行き先をはっきり書く（「未分類」だけでは戻し方が分からないため）
+    var opts = cur === null
+      ? '<button class="ga-opt current" type="button" data-gassign="none">未分類 ✓</button>'
+      : '<button class="ga-opt ga-remove" type="button" data-gassign="none">フォルダから外す（未分類に戻す）</button>';
     groupsState.list.forEach(function(g){
       opts += '<button class="ga-opt' + (cur === g.id ? " current" : "") + '" type="button" data-gassign="' + esc(g.id) + '">' + esc(g.name) + (cur === g.id ? " ✓" : "") + '</button>';
     });
@@ -2056,6 +2060,12 @@
       '<div class="group-form ga-new-form"><input type="text" id="groupAssignNewInput" placeholder="新しいフォルダ名" autocomplete="off" maxlength="30" aria-label="新しいフォルダ名" />' +
       '<button class="btn primary small" type="button" data-gassign-new="1">作成して入れる</button></div>';
     panel.hidden = false;
+    clearHideArm(); // カード上のボタンを引っ込め、パネルが開いたことを見た目でも分かるようにする
+    // パネルはグリッドの上に開くので、押したカードの位置から見える場所まで寄せる（画面外で開くと「無反応」に見えるため）
+    if(panel.scrollIntoView){
+      try{ panel.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+      catch(err){ panel.scrollIntoView(); }
+    }
   }
   // パネル内で新しいフォルダを作り、そのまま対象のプレイリストをそのフォルダへ振り分ける
   function createGroupFromAssignPanel(){
