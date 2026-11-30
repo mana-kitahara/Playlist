@@ -29,9 +29,9 @@
             }
           }
           if(bases.indexOf(b) < 0 || accents.indexOf(a) < 0){
-            var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-            if(bases.indexOf(b) < 0) b = dark ? "black" : "white";
-            if(accents.indexOf(a) < 0) a = dark ? "red" : "pink";
+            /* 保存が無い初回は端末設定に連動せず、ブラック×レッドを既定にする */
+            if(bases.indexOf(b) < 0) b = "black";
+            if(accents.indexOf(a) < 0) a = "red";
           }
           document.documentElement.setAttribute("data-base", b);
           document.documentElement.setAttribute("data-accent", a);
@@ -39,42 +39,26 @@
       })();
     </script>
     <style>
+      /* 既定（テーマ未保存の初回）は端末のダーク／ライトに連動せず、ブラック×レッド。
+         data-base / data-accent が付いたら下のテーマ定義が上書きする */
       :root{
-        --bg:#f4f4f2;
-        --surface:#ffffff;
-        --surface-2:#ececea;
-        --ink:#141414;
-        --ink-2:#3d3d3d;
-        --muted:#6f6f6c;
-        --line:#dededb;
-        --red:#e62117;
-        --red-dark:#b9150d;
-        --red-soft:#fdeceb;
-        --green:#0e7a55;
+        --bg:#0a0a0b;
+        --surface:#141416;
+        --surface-2:#1f1f22;
+        --ink:#f4f4f4;
+        --ink-2:#d7d7d7;
+        --muted:#9d9d9d;
+        --line:#2b2b2e;
+        --red:#ff3b30;
+        --red-dark:#ff6b62;
+        --red-soft:#2b1512;
+        --green:#3ecf9a;
         --on-accent:#ffffff;
-        --seek-rest-edge:#c9c9c5;
-        --seek-rest-fill:#c2c2bd;
+        --seek-rest-edge:#7c7c7c;
+        --seek-rest-fill:#484848;
         --radius:14px;
         --radius-sm:9px;
-        color-scheme:light;
-      }
-      @media (prefers-color-scheme: dark){
-        :root{
-          --bg:#0c0c0d;
-          --surface:#17171a;
-          --surface-2:#212125;
-          --ink:#f5f5f3;
-          --ink-2:#d8d8d4;
-          --muted:#9a9a96;
-          --line:#2c2c30;
-          --red:#ff3b30;
-          --red-dark:#ff6b62;
-          --red-soft:#2b1512;
-          --green:#3ecf9a;
-          --seek-rest-edge:#8a8a86;
-          --seek-rest-fill:#555552;
-          color-scheme:dark;
-        }
+        color-scheme:dark;
       }
       /* ---------- カラーテーマ（ベース×アクセントの2軸・設定パネルで別々に選択） ---------- */
       /* ベース：背景・カード・文字の基調を決める */
@@ -2242,10 +2226,9 @@
       }
     }
     if(BASE_IDS.indexOf(base) < 0 || ACCENT_IDS.indexOf(accent) < 0){
-      // 未選択のときは端末のダーク／ライトに合わせる（ダーク→黒×レッド、ライト→白×ピンク）
-      var dark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
-      if(BASE_IDS.indexOf(base) < 0) base = dark ? "black" : "white";
-      if(ACCENT_IDS.indexOf(accent) < 0) accent = dark ? "red" : "pink";
+      // 未選択（初回）のときは端末のダーク／ライトに連動せず、ブラック×レッドを既定にする
+      if(BASE_IDS.indexOf(base) < 0) base = "black";
+      if(ACCENT_IDS.indexOf(accent) < 0) accent = "red";
     }
     applyTheme(base, accent, false);
   })();
