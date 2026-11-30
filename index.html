@@ -125,15 +125,15 @@
       :root[data-accent="orange"]{ --red:#ff8a2a; --red-dark:#ffa557; --on-accent:#331a00; }
       :root[data-base="white"][data-accent="orange"]{ --red:#dd5f02; --red-dark:#b34c00; --on-accent:#ffffff; }
       :root[data-accent="yellow"]{ --red:#ffd21f; --red-dark:#ffdd55; --on-accent:#2a2000; }
-      :root[data-base="white"][data-accent="yellow"]{ --red:#c99700; --red-dark:#a37c00; }
+      :root[data-base="white"][data-accent="yellow"]{ --red:#ffb800; --red-dark:#eda200; }
       :root[data-accent="green"]{ --red:#34c759; --red-dark:#5ad67e; --on-accent:#052a12; }
       :root[data-base="white"][data-accent="green"]{ --red:#0d8a44; --red-dark:#076b32; --on-accent:#ffffff; }
       :root[data-accent="lightgreen"]{ --red:#8fe05a; --red-dark:#abec80; --on-accent:#17300a; }
-      :root[data-base="white"][data-accent="lightgreen"]{ --red:#5aa72f; --red-dark:#478324; }
+      :root[data-base="white"][data-accent="lightgreen"]{ --red:#6fca4a; --red-dark:#55ad33; }
       :root[data-accent="blue"]{ --red:#2f8fe8; --red-dark:#5cabef; --on-accent:#07293f; }
       :root[data-base="white"][data-accent="blue"]{ --red:#0f76c4; --red-dark:#0a5c9c; --on-accent:#ffffff; }
       :root[data-accent="lightblue"]{ --red:#4cc3ff; --red-dark:#7ad4ff; --on-accent:#062636; }
-      :root[data-base="white"][data-accent="lightblue"]{ --red:#0b84b8; --red-dark:#086a94; --on-accent:#ffffff; }
+      :root[data-base="white"][data-accent="lightblue"]{ --red:#35b6f0; --red-dark:#17a0dd; --on-accent:#06303f; }
       :root[data-accent="purple"]{ --red:#a678ff; --red-dark:#bd97ff; --on-accent:#2a1450; }
       :root[data-base="white"][data-accent="purple"]{ --red:#7a4fd3; --red-dark:#6539b8; --on-accent:#ffffff; }
       :root[data-accent="lightpurple"]{ --red:#c09aff; --red-dark:#d2b6ff; --on-accent:#2a1450; }
@@ -200,29 +200,28 @@
       .settings-panel h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex:none}
       .settings-panel .sub{margin:0 0 6px;font-size:12.5px;color:var(--muted)}
       /* テーマカラーの色見本（タップで選択） */
-      .theme-picker{margin:12px 0 2px}
+      .theme-picker{margin:8px 0 0}
       .theme-label{font-size:13px;font-weight:900;margin:0}
-      .theme-label.mt{margin-top:14px}
-      .theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+      .theme-label.mt{margin-top:10px}
+      .theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:6px}
       .theme-swatch{
         border:1.5px solid var(--line);background:var(--bg);color:var(--ink);
-        border-radius:12px;padding:8px;cursor:pointer;min-height:0;
-        display:flex;flex-direction:column;gap:4px;text-align:left;
+        border-radius:10px;padding:6px;cursor:pointer;min-height:0;
+        display:flex;flex-direction:column;gap:3px;text-align:left;
         transition:border-color .12s ease,background .12s ease,transform .08s ease;
       }
       .theme-swatch:active{transform:scale(.97)}
       .theme-swatch[aria-checked="true"]{border-color:var(--red);background:var(--red-soft);box-shadow:inset 0 0 0 1px var(--red)}
-      .theme-chip{display:block;height:40px;border-radius:8px;background:var(--chip-bg);border:1px solid var(--line);padding:6px;position:relative}
+      .theme-chip{display:block;height:30px;border-radius:7px;background:var(--chip-bg);border:1px solid var(--line);padding:5px;position:relative}
       .theme-swatch[aria-checked="true"] .theme-chip::after{
-        content:"✓";position:absolute;top:-7px;right:-7px;width:19px;height:19px;border-radius:50%;
-        background:var(--red);color:var(--on-accent);font-size:11px;font-weight:900;line-height:19px;text-align:center;
+        content:"✓";position:absolute;top:-6px;right:-6px;width:17px;height:17px;border-radius:50%;
+        background:var(--red);color:var(--on-accent);font-size:10px;font-weight:900;line-height:17px;text-align:center;
         box-shadow:0 1px 4px rgba(0,0,0,.25);
       }
       .tc-card{display:flex;align-items:center;gap:5px;background:var(--chip-surface);border-radius:5px;height:100%;padding:0 7px}
-      .tc-dot{width:11px;height:11px;border-radius:50%;background:var(--chip-accent);flex:none}
-      .tc-bar{height:6px;border-radius:3px;background:var(--chip-line);flex:1}
-      .theme-name{font-size:12.5px;font-weight:900;line-height:1.25}
-      .theme-sub{font-size:10.5px;color:var(--muted);line-height:1.25;margin-top:-2px}
+      .tc-dot{width:9px;height:9px;border-radius:50%;background:var(--chip-accent);flex:none}
+      .tc-bar{height:5px;border-radius:3px;background:var(--chip-line);flex:1}
+      .theme-name{font-size:12px;font-weight:900;line-height:1.25}
       .gate-login-btn svg path{fill:var(--red)}
       .stat{flex:1;background:transparent;border:0;border-radius:999px;padding:5px 4px;min-width:0;min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;font-weight:800}
       .stat b{display:inline;font-family:"Archivo",sans-serif;font-size:12.5px;font-weight:800;line-height:1.2}
@@ -575,7 +574,7 @@
       #viewPlay .card{padding:20px 14px 22px;margin-bottom:10px}
       #viewPlay .card .sub{margin-bottom:6px}
       .player-section{margin:0 auto;max-width:560px;border:0;border-radius:0;background:transparent;padding:10px 2px 4px}
-      .artwork-wrap{position:relative;width:92%;margin:0 auto;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--surface-2)}
+      .artwork-wrap{position:relative;width:92%;margin:0 auto;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--surface)}
       .artwork-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;color:var(--muted)}
       .artwork-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
       /* アートワーク全面を描くキャンバス：黒地の上に、円周から外向きに伸びる細い棒（バー）の中だけジャケット画像を映し出す */
@@ -746,25 +745,22 @@
         <section class="card settings-panel" id="settingsPanel" hidden aria-labelledby="settingsH">
           <h2 id="settingsH"><span class="dot"></span>設定</h2>
           <div class="theme-picker">
-            <p class="theme-label" id="themeBaseLabel">ベース（背景）</p>
+            <p class="theme-label" id="themeBaseLabel">ベース</p>
             <div class="theme-grid" role="radiogroup" aria-labelledby="themeBaseLabel">
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-base-value="white">
                 <span class="theme-chip" style="--chip-bg:#fafafa;--chip-surface:#ffffff;--chip-accent:#2b2b2b;--chip-line:#d8d8d4" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
                 <span class="theme-name">ホワイト</span>
-                <span class="theme-sub">白い背景</span>
               </button>
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-base-value="black">
                 <span class="theme-chip" style="--chip-bg:#0a0a0b;--chip-surface:#1f1f22;--chip-accent:#f4f4f4;--chip-line:#7c7c7c" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
                 <span class="theme-name">ブラック</span>
-                <span class="theme-sub">黒い背景</span>
               </button>
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-base-value="blueblack">
                 <span class="theme-chip" style="--chip-bg:#05080f;--chip-surface:#141f36;--chip-accent:#7ba3ec;--chip-line:#33507e" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
                 <span class="theme-name">ブルーブラック</span>
-                <span class="theme-sub">黒 × 濃い青</span>
               </button>
             </div>
-            <p class="theme-label mt" id="themeAccentLabel">アクセント（ボタンの色）</p>
+            <p class="theme-label mt" id="themeAccentLabel">アクセント</p>
             <div class="theme-grid" role="radiogroup" aria-labelledby="themeAccentLabel">
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-accent-value="red">
                 <span class="theme-chip" style="--chip-bg:#fdeceb;--chip-surface:#ffffff;--chip-accent:#e62117;--chip-line:#f5b3ae" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
@@ -775,7 +771,7 @@
                 <span class="theme-name">オレンジ</span>
               </button>
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-accent-value="yellow">
-                <span class="theme-chip" style="--chip-bg:#fff8e1;--chip-surface:#ffffff;--chip-accent:#c99700;--chip-line:#f0d47a" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-chip" style="--chip-bg:#fff6d8;--chip-surface:#ffffff;--chip-accent:#ffb800;--chip-line:#ffdf7e" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
                 <span class="theme-name">イエロー</span>
               </button>
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-accent-value="green">
@@ -783,7 +779,7 @@
                 <span class="theme-name">グリーン</span>
               </button>
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-accent-value="lightgreen">
-                <span class="theme-chip" style="--chip-bg:#f1fae6;--chip-surface:#ffffff;--chip-accent:#5aa72f;--chip-line:#c4e6a3" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-chip" style="--chip-bg:#effbe7;--chip-surface:#ffffff;--chip-accent:#6fca4a;--chip-line:#bde7a4" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
                 <span class="theme-name">ライトグリーン</span>
               </button>
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-accent-value="blue">
@@ -791,7 +787,7 @@
                 <span class="theme-name">ブルー</span>
               </button>
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-accent-value="lightblue">
-                <span class="theme-chip" style="--chip-bg:#e8f7fd;--chip-surface:#ffffff;--chip-accent:#0b84b8;--chip-line:#a5dcf2" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
+                <span class="theme-chip" style="--chip-bg:#e6f7fe;--chip-surface:#ffffff;--chip-accent:#35b6f0;--chip-line:#a8e0fa" aria-hidden="true"><span class="tc-card"><span class="tc-dot"></span><span class="tc-bar"></span></span></span>
                 <span class="theme-name">ライトブルー</span>
               </button>
               <button class="theme-swatch" type="button" role="radio" aria-checked="false" data-accent-value="purple">
@@ -1605,7 +1601,7 @@
     syncSpectrum();
   }
   /* ---------- 円形スペクトラム（再生画面アートワーク） ----------
-     アートワーク全面は今のテーマの背景色で塗り、中央の円の内側も同じ色のまま（空洞）。
+     アートワーク全面は、置かれているカードと全く同じ地色（--surface）で塗り、中央の円の内側も同じ色のまま（空洞）。
      円周から外向きに、細い棒（バー）が放射状に約90本並ぶ。棒の長さはバラバラに
      変化し、たまに長い棒が混ざる。土台の円の線は描かず、棒の内側の端が円を形作る。
      棒の中身は、その位置のジャケット画像を棒の形に切り抜いたもの（色のグラデーション
@@ -1617,14 +1613,15 @@
   var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0, spikeTimer: 0 };
   for(var specI = 0; specI < SPEC_BARS; specI++){ spec.bands.push(0.12); spec.targets.push(0.12); }
   function specCanvas(){ return $("artworkFx"); }
-  /* スペクトラムの土台色はテーマの背景色に合わせる（ベース／アクセントが変わったら読み直す） */
-  var specColorCache = { key: "", bg: "#0a0a0b", soft: "#1f1f22" };
+  /* スペクトラムの土台色は、アートワークが置かれているカードの地色（--surface）と
+     全く同じ色にする（ページ背景の --bg で塗るとカードとの間にわずかな色差が出る） */
+  var specColorCache = { key: "", bg: "#141416", soft: "#1f1f22" };
   function specColors(){
     var key = (document.documentElement.getAttribute("data-base") || "") + "/" + (document.documentElement.getAttribute("data-accent") || "");
     if(specColorCache.key !== key){
       try{
         var cs = getComputedStyle(document.documentElement);
-        var bg = (cs.getPropertyValue("--bg") || "").trim();
+        var bg = (cs.getPropertyValue("--surface") || "").trim();
         var soft = (cs.getPropertyValue("--surface-2") || "").trim();
         if(bg) specColorCache.bg = bg;
         if(soft) specColorCache.soft = soft;
@@ -1649,7 +1646,7 @@
     if(!ctx) return;
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    /* 土台は全面を今のテーマの背景色（ベースの --bg）で塗って画面になじませる。
+    /* 土台は全面を、アートワークが置かれたカードと全く同じ地色（--surface）で塗って完全になじませる。
        ジャケット画像は全面には出さず、放射状の棒（バー）の中だけに映す */
     ctx.fillStyle = specColors().bg;
     ctx.fillRect(0, 0, w, h);
@@ -1928,11 +1925,11 @@
   var PARTICLE_COLORS = {
     red: ["#ff3b30", "#ff6b62", "#ff9d97", "#ffd9d6"],
     orange: ["#ff8a2a", "#ffa557", "#ffc38a", "#ffe3c7"],
-    yellow: ["#e0a400", "#f5bc00", "#ffd94d", "#ffec99"],
+    yellow: ["#ffb800", "#ffc933", "#ffdd66", "#ffedb3"],
     green: ["#0d8a44", "#22b45e", "#6fd598", "#c9f2da"],
-    lightgreen: ["#5aa72f", "#7ac74f", "#a9dc8a", "#dcf2c8"],
+    lightgreen: ["#6fca4a", "#8fdc6e", "#b5e89b", "#e2f6d2"],
     blue: ["#0f76c4", "#3d9be0", "#8ac6f5", "#dcf0ff"],
-    lightblue: ["#0b84b8", "#29a8dd", "#7ccdf0", "#d6f1fc"],
+    lightblue: ["#35b6f0", "#5fc6f5", "#9adcf9", "#d9f3fd"],
     purple: ["#7a4fd3", "#9d7de8", "#c4aef5", "#eadfff"],
     lightpurple: ["#8f66d8", "#ab8ae4", "#cdbcf2", "#eee6fd"],
     pink: ["#db3a78", "#f06ba0", "#f9a8c9", "#ffd9e8"]
