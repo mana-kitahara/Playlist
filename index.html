@@ -469,9 +469,9 @@
       }
       .pl-head-btn:active{transform:scale(.97)}
       .pl-head-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
-      /* 選択時のパーティクル（テーマ色の粒がカードからふわっと飛ぶ・タップ操作は妨げない） */
+      /* 選択時のパーティクル（テーマ色の小さな星✦がカード上部で控えめに瞬く・タップ操作は妨げない） */
       .particle-layer{position:fixed;inset:0;z-index:90;pointer-events:none;overflow:hidden}
-      .particle-dot{position:fixed;border-radius:50%;pointer-events:none;will-change:transform,opacity;box-shadow:0 1px 5px rgba(0,0,0,.12)}
+      .particle-dot{position:fixed;pointer-events:none;will-change:transform,opacity;clip-path:polygon(50% 0%,63% 37%,100% 50%,63% 63%,50% 100%,37% 63%,0% 50%,37% 37%)}
 
       /* mix settings */
       .seg{display:grid;grid-template-columns:1fr 1fr;gap:9px}
@@ -1041,6 +1041,9 @@
   var pendingPlayVideoId = null; // プレイヤーの準備ができる前に指定された再生動画（準備ができたら読み込んで再生する）
   var lastLoadAutoplay = false;  // 直近の読み込みが自動再生指定だったか（キュー済みで止まったときの再生し直し判定）
   var autoplayKickTimer = null;
+  var autoplayKickTimers = [];   // 再生開始の押し直し（複数回リトライ）用タイマー
+  var kickReloadKey = "";        // ウォッチドッグが読み込み直し済みの曲（同じ曲を何度も読み直さないため）
+  var consecutivePlayerErrors = 0; // 再生エラーが連続した回数（エラー曲ばかりのとき無限に回さないため）
   var wakeLock = null;
   var keepAliveAudio = null;
   // 再生／一時停止は同じ形のSVGアイコンだけを切り替える（ボタンの見た目は状態で変えない）
@@ -1336,13 +1339,30 @@
           }
           updatePlayerUI();
         },
-        onStateChange: onYtStateChange
+        onStateChange: onYtStateChange,
+        onError: onYtError
       }
     });
   }
+  /* 再生できない曲（削除済み・埋め込み不可など）で止まったままにせず、次の曲へ進む。
+     エラーが続くときだけ、無限ループを避けて止めて案内を出す */
+  function onYtError(e){
+    playerIsPlaying = false;
+    consecutivePlayerErrors++;
+    if(!playerQueue.length || consecutivePlayerErrors > playerQueue.length){
+      consecutivePlayerErrors = 0;
+      showStatus("再生できない曲が続いたため止まりました");
+      updatePlayerUI();
+      return;
+    }
+    if(playerPos < playerQueue.length - 1){ playerPos++; loadCurrentVideo(true); return; }
+    if(playerLoopMode === 1 && playerQueue.length > 1){ playerPos = 0; loadCurrentVideo(true); return; }
+    showStatus("この曲は再生できませんでした");
+    updatePlayerUI();
+  }
   function onYtStateChange(e){
     if(!window.YT) return;
-    if(e.data === YT.PlayerState.PLAYING){ playerIsPlaying = true; playerStarted = true; }
+    if(e.data === YT.PlayerState.PLAYING){ playerIsPlaying = true; playerStarted = true; consecutivePlayerErrors = 0; kickReloadKey = ""; }
     else if(e.data === YT.PlayerState.PAUSED){ playerIsPlaying = false; }
     else if(e.data === YT.PlayerState.CUED){
       // 自動再生のつもりで読み込んだのにキュー済みのまま止まっていたら、その場で再生を始める
@@ -1495,17 +1515,44 @@
       playerLoopMode === 2 ? "ループ再生：この曲だけリピート（押すと解除）" :
       "ループ再生：オフ（押すとプレイリスト全体のループ）");
   }
-  /* 自動再生のはずが止まったままのとき、少し待って再生を押し直す（曲送りの取りこぼし対策） */
+  /* 自動再生のはずが止まったままのとき、時間を置いて何度か再生を押し直す（曲送りの取りこぼし対策）。
+     それでも「キュー済み／未開始」のままなら一度だけ読み込み直し、次は次の曲へ進む */
   function scheduleAutoplayKick(){
     if(autoplayKickTimer) clearTimeout(autoplayKickTimer);
-    autoplayKickTimer = setTimeout(function(){
-      autoplayKickTimer = null;
-      if(!ytPlayer || !ytPlayerReady || !lastLoadAutoplay) return;
-      try{
-        var st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
-        if(st !== 1 && st !== 3) ytPlayer.playVideo(); // 1=再生中・3=バッファリング中 以外なら再生し直す
-      }catch(e){}
-    }, 800);
+    autoplayKickTimers.forEach(function(t){ clearTimeout(t); });
+    autoplayKickTimers = [];
+    [700, 1800, 3200, 5000].forEach(function(ms, i){
+      var tm = setTimeout(function(){
+        if(!ytPlayer || !ytPlayerReady || !lastLoadAutoplay) return;
+        try{
+          var st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+          if(st === 1 || st === 3) return; // 1=再生中・3=バッファリング中は触らない
+          if(i === 0){
+            ytPlayer.playVideo(); // 最初の1回は従来どおり、止まっていたら再生し直す
+            return;
+          }
+          // 2回目以降は「再生が始まっていない状態（5=キュー済み・-1=未開始）」だけを対象にする
+          // （ユーザーが自分で一時停止した場合は邪魔しない）
+          if(st !== 5 && st !== -1) return;
+          ytPlayer.playVideo();
+          if(i === 3){
+            var idx = currentResultIdx();
+            var vid = idx >= 0 && state.result[idx] ? state.result[idx].videoId : null;
+            if(!vid) return;
+            var key = playerPos + ":" + vid;
+            if(kickReloadKey !== key){
+              kickReloadKey = key;
+              try{ ytPlayer.loadVideoById(vid); }catch(e2){}
+            } else if(playerPos < playerQueue.length - 1){
+              playerPos++;
+              loadCurrentVideo(true);
+            }
+          }
+        }catch(e){}
+      }, ms);
+      autoplayKickTimers.push(tm);
+      if(i === 0) autoplayKickTimer = tm;
+    });
   }
   function loadCurrentVideo(autoplay){
     var idx = currentResultIdx();
@@ -1872,9 +1919,9 @@
       el.textContent = msg; el.hidden = false;
     });
   }
-  /* ---------- 選択時のパーティクル（今のテーマカラーの粒がカードからふわっと飛ぶ） ----------
+  /* ---------- 選択時のパーティクル（今のテーマカラーの小さな星✦がカード上部で控えめに瞬く） ----------
      選択が決まった後に DOM を少し足すだけの軽い演出。タップ判定や選択処理には一切触れず、
-     pointer-events:none の固定レイヤー上で Web Animations で飛ばして自動で消す。
+     pointer-events:none の固定レイヤー上で Web Animations で瞬かせて自動で消す。
      選択を外したときは呼ばない。動きを減らす設定（prefers-reduced-motion）では出さない。 */
   var PARTICLE_COLORS = {
     red: ["#ff3b30", "#ff6b62", "#ff9d97", "#ffd9d6"],
@@ -1901,54 +1948,57 @@
       if(!cardEl) return;
       if(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
       var layer = getParticleLayer();
-      if(layer.childElementCount > 120) return; /* 出しすぎ防止（軽さ優先） */
+      if(layer.childElementCount > 60) return; /* 出しすぎ防止（軽さ優先） */
       var rect = cardEl.getBoundingClientRect();
       if(!rect.width && !rect.height) return;
       var theme = document.documentElement.getAttribute("data-theme") || "pink";
       var colors = PARTICLE_COLORS[theme] || PARTICLE_COLORS.pink;
-      var n = count || 14;
+      var n = count || 7; /* 控えめに：数は少なめ */
       for(var i = 0; i < n; i++){
         var dot = document.createElement("span");
-        var size = 4 + Math.random() * 6;
+        var size = 5 + Math.random() * 5; /* 小さな星✦ */
         dot.className = "particle-dot";
         /* 発生位置はカードの外枠の上部：上辺に沿って散らした点から出す */
-        var ox = rect.left + rect.width * (0.08 + Math.random() * 0.84);
+        var ox = rect.left + rect.width * (0.10 + Math.random() * 0.80);
         var oy = rect.top + 2;
+        var col = colors[i % colors.length];
         dot.style.left = ox + "px";
         dot.style.top = oy + "px";
         dot.style.width = size + "px";
         dot.style.height = size + "px";
-        dot.style.background = colors[i % colors.length];
+        dot.style.background = col;
+        dot.style.filter = "drop-shadow(0 0 3px " + col + ")";
         layer.appendChild(dot);
-        var angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.1; /* 真上を中心に扇状に広がる */
-        var dist = 44 + Math.random() * 80;
-        var dx = Math.cos(angle) * dist;
-        var dy = Math.sin(angle) * dist; /* 上辺から上へふわっと飛ぶ */
-        var dur = 560 + Math.random() * 380;
-        var delay = Math.random() * 60;
+        /* 動きも控えめに：ほぼその場で瞬きながら、ほんの少しだけ上へ漂う */
+        var dx = (Math.random() - 0.5) * 22;
+        var dy = -(8 + Math.random() * 18);
+        var rot = (Math.random() - 0.5) * 50;
+        var dur = 850 + Math.random() * 450;
+        var delay = Math.random() * 140;
         var removeDot = (function(el){
           return function(){ if(el.parentNode) el.parentNode.removeChild(el); };
         })(dot);
         if(dot.animate){
           var anim = dot.animate([
-            { transform: "translate(-50%,-50%) scale(1)", opacity: 1 },
-            { transform: "translate(calc(-50% + " + (dx * 0.72) + "px), calc(-50% + " + (dy * 0.72) + "px)) scale(.8)", opacity: .85, offset: .62 },
-            { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + (dy - 16) + "px)) scale(.35)", opacity: 0 }
-          ], { duration: dur, delay: delay, easing: "cubic-bezier(.17,.67,.35,1)", fill: "both" });
+            { transform: "translate(-50%,-50%) scale(.25) rotate(0deg)", opacity: 0 },
+            { transform: "translate(calc(-50% + " + (dx * 0.45) + "px), calc(-50% + " + (dy * 0.45) + "px)) scale(1) rotate(" + (rot * 0.55) + "deg)", opacity: 1, offset: .38 },
+            { transform: "translate(calc(-50% + " + (dx * 0.75) + "px), calc(-50% + " + (dy * 0.75) + "px)) scale(.62) rotate(" + (rot * 0.8) + "deg)", opacity: .75, offset: .68 },
+            { transform: "translate(calc(-50% + " + dx + "px), calc(-50% + " + dy + "px)) scale(.25) rotate(" + rot + "deg)", opacity: 0 }
+          ], { duration: dur, delay: delay, easing: "ease-in-out", fill: "both" });
           anim.onfinish = removeDot;
           anim.oncancel = removeDot;
           setTimeout(removeDot, dur + delay + 150); /* 念のための後片付け */
         } else {
-          /* WAAPI非対応時のフォールバック：トランジションで同じ飛び方を再現 */
-          dot.style.transform = "translate(-50%,-50%) scale(1)";
-          dot.style.opacity = "1";
-          dot.style.transition = "transform " + dur + "ms cubic-bezier(.17,.67,.35,1), opacity " + dur + "ms ease-out";
-          (function(d, x2, y2){
+          /* WAAPI非対応時のフォールバック：トランジションで同じ瞬き方を再現 */
+          dot.style.transform = "translate(-50%,-50%) scale(.25)";
+          dot.style.opacity = "0";
+          dot.style.transition = "transform " + dur + "ms ease-in-out, opacity " + dur + "ms ease-in-out";
+          (function(d, x2, y2, r2){
             requestAnimationFrame(function(){
-              d.style.transform = "translate(calc(-50% + " + x2 + "px), calc(-50% + " + y2 + "px)) scale(.35)";
+              d.style.transform = "translate(calc(-50% + " + x2 + "px), calc(-50% + " + y2 + "px)) scale(.3) rotate(" + r2 + "deg)";
               d.style.opacity = "0";
             });
-          })(dot, dx, dy - 16);
+          })(dot, dx, dy, rot);
           setTimeout(removeDot, dur + 150);
         }
       }
@@ -2422,6 +2472,7 @@
       }
       else if(keepDeletedCurrent && ytPlayer && ytPlayerReady){ loadCurrentVideo(keep.playing); }
       else if(ytPlayer && ytPlayerReady){ var mixAuto = pendingMixAutoplay; pendingMixAutoplay = false; loadCurrentVideo(mixAuto); }
+      else if(ytPlayer){ var mixAuto2 = pendingMixAutoplay; pendingMixAutoplay = false; loadCurrentVideo(mixAuto2); } // 作成中のプレイヤーにも新しい先頭曲を渡す（準備完了後にその曲から再生される）
       else { createYtPlayer(); updatePlayerUI(); }
     } else {
       state.resultPlayable = false;
@@ -2843,9 +2894,9 @@
     });
     persistSelection();
     syncPlaylistCards();
-    // 全選択でも各カードから小さめのパーティクルを少しずつずらして出す（出しすぎないよう上限つき）
+    // 全選択でも各カードから控えめに星を少しずつずらして出す（出しすぎないよう上限つき）
     burstNow.slice(0, 12).forEach(function(p, i){
-      setTimeout(function(){ burstForPlaylist(p, 8); }, i * 55);
+      setTimeout(function(){ burstForPlaylist(p, 4); }, i * 55);
     });
     if(needLoad.length) loadSequential(needLoad, 0, true);
   });
