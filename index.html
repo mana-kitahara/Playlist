@@ -635,6 +635,8 @@
         </div>
       </header>
 
+      <div class="inline-status" id="inlineStatusApp" role="status" aria-live="polite" hidden></div>
+
       <div class="view" id="viewSelect">
         <div>
           <div id="ytListWrap"></div>
@@ -654,7 +656,7 @@
 
             <label class="f" for="plTracks">曲リスト</label>
             <textarea id="plTracks" placeholder="Lemon - 米津玄師 (4:16)&#10;https://music.youtube.com/watch?v=xxxxxxxxxxx&#10;曲名 | アーティスト | https://youtu.be/xxxxxxxxxxx"></textarea>
-            <p class="hint">書式：<code>曲名 - アーティスト (再生時間)</code>／<code>曲名 | アーティスト | URL</code>／URLだけでもOK。再生時間は省略可（未入力の曲は「長さ不明」として扱い、合計時間には含めません）。</p>
+            <p class="hint">書式：<code>曲名 - アーティスト (再生時間)</code>／<code>曲名 | アーティスト | URL</code>／URLだけでもOK。再生時間は省略可（未入力の曲は「長さ不明」として扱い、合計時間には含めません）。プレイリストのURL（<code>youtube.com/playlist?list=…</code>）を貼ると、ログイン中ならそのリストごと追加されます。</p>
 
             <div class="btn-row">
               <button class="btn primary" id="addPlaylistBtn" type="button">＋ このリストを追加</button>
@@ -791,6 +793,9 @@
   var pendingMixAutoplay = false; // 「次へ：ミックスを作成」のタップをきっかけに自動再生するための保留フラグ（プレイヤーの準備ができ次第、消費して先頭の曲から再生する）
   var bgResumeWanted = false;  // アプリ切替で隠れる直前まで再生していたか（復帰時の自動再開用）
   var bgUserPaused = false;    // ロック画面などから明示的に止められたか（その場合は自動再開しない）
+  var pendingPlayVideoId = null; // プレイヤーの準備ができる前に指定された再生動画（準備ができたら読み込んで再生する）
+  var lastLoadAutoplay = false;  // 直近の読み込みが自動再生指定だったか（キュー済みで止まったときの再生し直し判定）
+  var autoplayKickTimer = null;
   var wakeLock = null;
   var keepAliveAudio = null;
   // 再生／一時停止は同じ形のSVGアイコンだけを切り替える（ボタンの見た目は状態で変えない）
@@ -1072,8 +1077,17 @@
           if(pendingMixAutoplay){
             // ミックス作成のタップから作られたプレイヤー：準備ができたらそのまま再生を始める
             pendingMixAutoplay = false;
+            lastLoadAutoplay = true;
             playerStarted = true;
             try{ ytPlayer.playVideo(); }catch(e){}
+            scheduleAutoplayKick();
+          } else if(pendingPlayVideoId){
+            // 準備ができる前に曲送り等で指定されていた曲を、ここで読み込んで再生する
+            var pv = pendingPlayVideoId; pendingPlayVideoId = null;
+            lastLoadAutoplay = true;
+            playerStarted = true; playerIsPlaying = true;
+            try{ ytPlayer.loadVideoById(pv); }catch(e){}
+            scheduleAutoplayKick();
           }
           updatePlayerUI();
         },
@@ -1085,6 +1099,10 @@
     if(!window.YT) return;
     if(e.data === YT.PlayerState.PLAYING){ playerIsPlaying = true; playerStarted = true; }
     else if(e.data === YT.PlayerState.PAUSED){ playerIsPlaying = false; }
+    else if(e.data === YT.PlayerState.CUED){
+      // 自動再生のつもりで読み込んだのにキュー済みのまま止まっていたら、その場で再生を始める
+      if(lastLoadAutoplay && ytPlayer){ try{ ytPlayer.playVideo(); }catch(err2){} }
+    }
     else if(e.data === YT.PlayerState.ENDED){
       playerIsPlaying = false;
       if(playerLoopMode === 2 && playerQueue.length){
@@ -1211,14 +1229,16 @@
     if(playerPos < playerQueue.length - 1){ playerPos++; }
     else if(playerLoopMode === 1 && playerQueue.length > 1){ playerPos = 0; }
     else return;
-    if(ytPlayer && ytPlayerReady) loadCurrentVideo(true); else updatePlayerUI();
+    // 再生を始めている／プレイヤー準備済みなら送った先の曲を確実に再生する。まだ一度も再生していないときは表示だけ進める
+    if(playerStarted || (ytPlayer && ytPlayerReady)) loadCurrentVideo(true); else updatePlayerUI();
   }
   function goPrevTrack(){
     if(!playerQueue.length) return;
     if(playerPos > 0){ playerPos--; }
     else if(playerLoopMode === 1 && playerQueue.length > 1){ playerPos = playerQueue.length - 1; }
     else return;
-    if(ytPlayer && ytPlayerReady) loadCurrentVideo(true); else updatePlayerUI();
+    // 次へと同じく、再生中なら送った先の曲を確実に再生する
+    if(playerStarted || (ytPlayer && ytPlayerReady)) loadCurrentVideo(true); else updatePlayerUI();
   }
   function syncLoopBtn(){
     var b = $("playerLoopBtn");
@@ -1230,22 +1250,42 @@
       playerLoopMode === 2 ? "ループ再生：この曲だけリピート（押すと解除）" :
       "ループ再生：オフ（押すとプレイリスト全体のループ）");
   }
+  /* 自動再生のはずが止まったままのとき、少し待って再生を押し直す（曲送りの取りこぼし対策） */
+  function scheduleAutoplayKick(){
+    if(autoplayKickTimer) clearTimeout(autoplayKickTimer);
+    autoplayKickTimer = setTimeout(function(){
+      autoplayKickTimer = null;
+      if(!ytPlayer || !ytPlayerReady || !lastLoadAutoplay) return;
+      try{
+        var st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+        if(st !== 1 && st !== 3) ytPlayer.playVideo(); // 1=再生中・3=バッファリング中 以外なら再生し直す
+      }catch(e){}
+    }, 800);
+  }
   function loadCurrentVideo(autoplay){
     var idx = currentResultIdx();
     if(idx < 0) return;
     var vid = state.result[idx] && state.result[idx].videoId;
     if(!vid) return;
+    lastLoadAutoplay = !!autoplay;
     if(!ytPlayer){
+      // プレイヤーがまだ無い：準備ができたらこの曲から再生できるよう保留してから作る
+      if(autoplay) pendingPlayVideoId = vid;
       createYtPlayer();
-      // API未準備の場合は準備でき次第 createYtPlayer が呼ばれる。再生ボタン再押下でも開始できるよう保留する
       updatePlayerUI();
       return;
     }
-    if(!ytPlayerReady){ updatePlayerUI(); return; }
+    if(!ytPlayerReady){
+      // 作成中：準備ができたら読み込んで再生する（ここで打ち切ると曲送り後に再生が始まらない）
+      if(autoplay) pendingPlayVideoId = vid;
+      updatePlayerUI();
+      return;
+    }
     var ph2 = $("playerPlaceholder"); if(ph2) ph2.hidden = true;
     if(autoplay) ytPlayer.loadVideoById(vid); else ytPlayer.cueVideoById(vid);
     playerStarted = !!autoplay;
     playerIsPlaying = !!autoplay;
+    if(autoplay) scheduleAutoplayKick();
     updatePlayerUI();
   }
   function updatePlayerUI(){
@@ -1405,7 +1445,7 @@
     });
   }
   function showStatus(msg){
-    ["inlineStatusGate"].forEach(function(id){
+    ["inlineStatusGate", "inlineStatusApp"].forEach(function(id){
       var el = $(id); if(!el) return;
       el.textContent = msg; el.hidden = false;
     });
@@ -1692,8 +1732,8 @@
     pendingMixAutoplay = true; // このボタンのタップをきっかけに、再生画面へ移ったら先頭の曲から自動で流す
     renderResult();
     var tfNew = $("tracklistFold"); if(tfNew) tfNew.open = false; // 曲一覧は最初は収納状態
-    showStatus("ミックスを作成しました（" + out.length + " 曲）");
     goToStep(3);
+    showStatus("ミックスを作成しました（" + out.length + " 曲）");
   }
 
   /* ---------- 3画面の切り替え ---------- */
@@ -1712,7 +1752,7 @@
     if(n === 3 && !state.result.length){ showStatus("先にミックスを作成してください"); n = selectedPlaylists().length ? 2 : 1; }
     // 目的の画面へ進めたときは、前の画面の案内表示は残さない（進めなかったときの案内だけを画面内に出す）
     if(n === requestedStep){
-      ["inlineStatusGate"].forEach(function(id){ var el = $(id); if(el) el.hidden = true; });
+      ["inlineStatusGate", "inlineStatusApp"].forEach(function(id){ var el = $(id); if(el) el.hidden = true; });
     }
     currentStep = n;
     // 画面（ステップ）を切り替えたら歯車の設定パネルは自動で閉じる
@@ -2160,20 +2200,121 @@
   }
 
   /* ---------- events ---------- */
-  $("addPlaylistBtn").addEventListener("click", function(){
-    var name = $("plName").value.trim();
-    var tracks = parseTracks($("plTracks").value);
-    if(!tracks.length){ showStatus("曲を1曲以上入力してください（URLだけでもOK）"); return; }
+  /* ---------- 手動追加：プレイリストURLの取り込み ---------- */
+  // 動画URL（v= や youtu.be）に付いた list= は動画として扱い、プレイリスト単体のURLだけを取り出す
+  function extractPlaylistId(line){
+    if(!line) return null;
+    if(extractVideoId(line)) return null;
+    var m = line.match(/[?&]list=([A-Za-z0-9_-]{8,})/);
+    return m ? m[1] : null;
+  }
+  function importPlaylistByUrl(listId, nameOverride){
+    if(!auth.token){
+      showStatus("プレイリストのURLは、YouTubeにログインすると読み込めます。ログインするか、曲のURLを1行ずつ貼ってください");
+      return;
+    }
+    var existing = null;
+    state.playlists.forEach(function(p){ if(p.ytId === listId) existing = p; });
+    if(existing){
+      $("plName").value = ""; $("plTracks").value = "";
+      if(existing.tracksLoaded === false && !existing.loading){ loadPlaylistTracks(existing); }
+      else if(!existing.included){
+        existing.included = true; persistSelection();
+        if(!updatePlaylistCard(existing)) renderPlaylists();
+        showStatus("「" + existing.name + "」を選択しました");
+      }
+      else showStatus("「" + existing.name + "」はすでに一覧にあります");
+      return;
+    }
+    showStatus("プレイリストを読み込んでいます…");
+    apiFetch("playlists?part=snippet,contentDetails&id=" + encodeURIComponent(listId)).then(function(data){
+      var it = data && data.items && data.items[0];
+      if(!it) throw new Error("notfound");
+      var title = nameOverride || (it.snippet && it.snippet.title) || "プレイリスト";
+      var thumb = (function(th){ if(!th) return ""; var t = th.medium || th.high || th.default; return t ? t.url : ""; })(it.snippet && it.snippet.thumbnails);
+      var entry = {
+        id: nextId(), name: title, key: listId, ytId: listId, thumb: thumb,
+        count: (it.contentDetails && it.contentDetails.itemCount) || 0,
+        tracks: [], tracksLoaded: false, loading: false,
+        included: restoredIncluded(listId, true), color: ACCENT_COLOR
+      };
+      state.playlists.push(entry);
+      renderPlaylists();
+      $("plName").value = ""; $("plTracks").value = "";
+      loadPlaylistTracks(entry, null, false);
+    }).catch(function(){
+      showStatus("そのプレイリストを読み込めませんでした。URLや公開設定を確認してください");
+    });
+  }
+  /* ---------- URLだけで追加した曲の曲名・アーティスト名を oEmbed で補う（APIキー不要） ---------- */
+  var oembedCache = {};
+  function fetchVideoMeta(videoId){
+    if(oembedCache[videoId]) return oembedCache[videoId];
+    var p = fetch("https://www.youtube.com/oembed?url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + videoId) + "&format=json")
+      .then(function(r){ if(!r.ok) throw new Error("oembed"); return r.json(); })
+      .then(function(d){ return (d && d.title) ? { title: d.title, artist: d.author_name || "" } : null; })
+      .catch(function(){ return null; });
+    oembedCache[videoId] = p;
+    return p;
+  }
+  function enrichVideoTitles(pl){
+    var targets = pl.tracks.filter(function(t){ return t.videoId && t.title === "動画 " + t.videoId; });
+    if(!targets.length) return;
+    Promise.all(targets.map(function(t){ return fetchVideoMeta(t.videoId); })).then(function(metas){
+      var changed = false;
+      targets.forEach(function(t, i){
+        var m = metas[i];
+        if(m && m.title){ t.title = m.title; if(m.artist && !t.artist) t.artist = m.artist; changed = true; }
+      });
+      if(!changed) return;
+      // ミックス結果にも同じ動画があれば、表示名をそろえる
+      state.result.forEach(function(rt, ri){
+        if(!rt.videoId || rt.title !== "動画 " + rt.videoId) return;
+        var src = null;
+        targets.forEach(function(t){ if(t.videoId === rt.videoId) src = t; });
+        if(!src) return;
+        rt.title = src.title; if(src.artist && !rt.artist) rt.artist = src.artist;
+        var li = document.querySelector('#resultList li[data-result-idx="' + ri + '"]');
+        if(li){
+          var inner = li.querySelector(".tl-title-inner"); if(inner) inner.textContent = rt.title;
+          var artistEl = li.querySelector(".artist");
+          if(artistEl) artistEl.innerHTML = (rt.artist ? esc(rt.artist) + " ・ " : "") + '<span class="src">' + esc(rt.source) + '</span>';
+        }
+      });
+      renderPlaylists();
+      if(state.resultPlayable) updatePlayerUI();
+      setupTrackMarquees();
+    });
+  }
+  function addManualPlaylist(name, tracks){
     if(!name) name = "プレイリスト " + (state.playlists.length + 1);
     var newKey = "name:" + name;
-    state.playlists.push({
+    var entry = {
       id: nextId(), name: name, key: newKey, included: restoredIncluded(newKey, true), tracksLoaded: true,
       color: ACCENT_COLOR, tracks: tracks
-    });
+    };
+    state.playlists.push(entry);
     $("plName").value = ""; $("plTracks").value = "";
     persistSelection();
     renderPlaylists();
     showStatus("「" + name + "」を追加しました（" + tracks.length + " 曲）");
+    enrichVideoTitles(entry);
+  }
+
+  $("addPlaylistBtn").addEventListener("click", function(){
+    var name = $("plName").value.trim();
+    var raw = $("plTracks").value;
+    var listId = null;
+    raw.split(/\r?\n/).forEach(function(l){ if(!listId) listId = extractPlaylistId(l); });
+    var tracks = parseTracks(raw);
+    if(listId){
+      // プレイリストURL：ログイン中ならそのリストごと読み込む。曲の行もあれば手動リストとして追加する
+      if(tracks.length) addManualPlaylist(name, tracks);
+      importPlaylistByUrl(listId, tracks.length ? "" : name);
+      return;
+    }
+    if(!tracks.length){ showStatus("曲を1曲以上入力してください（URLだけでもOK）"); return; }
+    addManualPlaylist(name, tracks);
   });
 
   /* 全選択：表示中のものをまとめて選ぶ（未読み込みのYouTubeリストは曲を読み込みながら） */
@@ -2373,8 +2514,9 @@
     var qPos = playerQueue.indexOf(rIdx);
     if(qPos < 0) return;
     playerPos = qPos;
-    if(ytPlayer && ytPlayerReady) loadCurrentVideo(true);
-    else { createYtPlayer(); updatePlayerUI(); var pb = $("playerSection"); if(pb) pb.scrollIntoView({behavior:"smooth", block:"center"}); }
+    var wasStarted = playerStarted;
+    loadCurrentVideo(true);
+    if(!wasStarted){ var pb = $("playerSection"); if(pb) pb.scrollIntoView({behavior:"smooth", block:"center"}); }
   });
 
   /* ---------- 再生リストの曲を削除する（再生中の曲は止めない） ----------
