@@ -809,7 +809,7 @@
       }
       .car-btn.main svg{width:70px;height:70px;fill:var(--on-accent)}
       .car-hint{margin:2px 0 0;text-align:center;font-size:13px;font-weight:700;color:var(--muted);line-height:1.5}
-      /* ジェスチャ中の大きな表示（シーク先の時刻／曲送りのフィードバック） */
+      /* ジェスチャ中の大きな表示（シーク先の時刻のみ。曲送りでは何も出さない） */
       .car-big-overlay{
         position:absolute;inset:0;z-index:5;pointer-events:none;
         display:flex;align-items:center;justify-content:center;
@@ -817,6 +817,35 @@
         font-family:"Archivo","Noto Sans JP",sans-serif;font-size:clamp(52px,15vw,92px);font-weight:800;line-height:1.1;
         text-align:center;padding:20px;
       }
+
+      /* ---------- 歌詞 ---------- */
+      /* 通常画面の歌詞ボタンは車モードボタンと同じ見た目。開いている間は縁と文字がアクセント色になる */
+      .lyrics-enter-btn[aria-expanded="true"]{border-color:var(--red);color:var(--red)}
+      /* 歌詞エリア：高さ上限付きの内部スクロールにして、再生画面の1画面構成を崩さない */
+      .lyrics-panel{
+        position:relative;width:96%;margin:12px auto 0;padding:14px 16px;
+        border:1px solid var(--line);border-radius:12px;background:var(--bg);
+        max-height:min(320px,38dvh);overflow-y:auto;overscroll-behavior:contain;
+      }
+      .lyrics-line{font-size:15.5px;line-height:1.8;color:var(--muted);overflow-wrap:anywhere}
+      .lyrics-line.active{color:var(--ink);font-weight:800}
+      .lyrics-msg{font-size:14px;color:var(--muted);line-height:1.7;text-align:center;padding:10px 0;margin:0}
+      /* 車モードの歌詞エリア：残りの高さいっぱいに広がり、中だけスクロールする */
+      .car-lyrics-panel{
+        position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
+        border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:14px 18px;
+      }
+      .car-lyrics-panel .lyrics-line{font-size:21px;line-height:1.85}
+      .car-lyrics-panel .lyrics-msg{font-size:17px}
+      .car-lyrics-btn{
+        display:flex;align-items:center;justify-content:center;gap:10px;
+        width:100%;min-height:56px;padding:8px 16px;border-radius:12px;flex:none;
+        border:2px solid var(--line);background:var(--surface-2);color:var(--ink);
+        font-size:18px;font-weight:900;cursor:pointer;
+      }
+      .car-lyrics-btn svg{width:26px;height:26px;display:block;fill:var(--red);flex:none}
+      .car-lyrics-btn:active{transform:scale(.98)}
+      .car-lyrics-btn[aria-expanded="true"]{border-color:var(--red);color:var(--red)}
 
       @media (max-width:560px){
         .track-row{flex-wrap:wrap;row-gap:2px}
@@ -1096,6 +1125,13 @@
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
               車モード
             </button>
+            <button class="car-enter-btn lyrics-enter-btn" id="lyricsBtn" type="button" aria-expanded="false" aria-controls="lyricsPanel">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+              歌詞
+            </button>
+            <div class="lyrics-panel" id="lyricsPanel" hidden>
+              <div id="lyricsBody"><p class="lyrics-msg">歌詞はまだ読み込んでいません</p></div>
+            </div>
             <div class="now-playing-pos" id="nowPlayingPos">1曲目 / 全0曲</div>
             <div class="play-summary" id="playHero" hidden>
               <b class="play-total" id="playTotalTime">合計 0:00</b><br>
@@ -1140,11 +1176,18 @@
         <div class="car-progress"><div class="car-progress-fill" id="carProgressFill"></div></div>
         <div class="car-times"><span id="carTimeCur">0:00</span><span id="carTimeDur">0:00</span></div>
       </div>
+      <div class="car-lyrics-panel" id="carLyricsPanel" hidden>
+        <div id="carLyricsBody"><p class="lyrics-msg">歌詞はまだ読み込んでいません</p></div>
+      </div>
       <div class="car-controls">
         <button class="car-btn" id="carPrevBtn" type="button" aria-label="前の曲へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.2v14H6zM19 5v14L9.5 12z"/></svg></button>
         <button class="car-btn main" id="carPlayBtn" type="button" aria-label="再生／一時停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
         <button class="car-btn" id="carNextBtn" type="button" aria-label="次の曲へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 5H18v14h-2.2zM5 5v14l9.5-7z"/></svg></button>
       </div>
+      <button class="car-lyrics-btn" id="carLyricsBtn" type="button" aria-expanded="false" aria-controls="carLyricsPanel">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
+        歌詞
+      </button>
       <p class="car-hint">上にスワイプで次の曲 ・ 下にスワイプで前の曲 ・ 左右にドラッグでシーク</p>
       <div class="car-big-overlay" id="carBigOverlay" hidden><span id="carBigText"></span></div>
     </div>
@@ -1770,6 +1813,7 @@
       var pb0 = $("playerPrevBtn"), nb0 = $("playerNextBtn");
       if(pb0) pb0.disabled = true; if(nb0) nb0.disabled = true;
       syncCarUI();
+      refreshLyricsForTrack();
       return;
     }
     var t = state.result[idx];
@@ -1818,6 +1862,7 @@
     syncLoopBtn();
     updateMediaSession();
     syncCarUI();
+    refreshLyricsForTrack();
     // リスト側のハイライト
     document.querySelectorAll("#resultList li").forEach(function(li){
       var isCur = +li.getAttribute("data-result-idx") === idx;
@@ -1838,10 +1883,11 @@
      や単色塗りではなく、画像そのものが棒の中に映る）。
      ※ YouTube埋め込みの音声は仕組み上 Web Audio API で解析できないため、実際の
        周波数データではなく、再生中だけ音楽らしく揺れる疑似モーションで長さを変える。
-     停止中は動かさず、棒をテーマ色でうっすら塗った輪として見せる（中央の空洞はそのまま）。 */
+     停止中はテーマ色では描かず、止まった瞬間の棒の長さのままジャケットが映った
+     フレームを凍結して見せる（棒の長さを更新しないので、そのまま静止する）。 */
   var SPEC_BARS = 90;
   var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0, spikeTimer: 0 };
-  for(var specI = 0; specI < SPEC_BARS; specI++){ spec.bands.push(0.12); spec.targets.push(0.12); }
+  for(var specI = 0; specI < SPEC_BARS; specI++){ spec.bands.push(0.3); spec.targets.push(0.3); }
   function specCanvas(){ return $("artworkFx"); }
   /* スペクトラムの土台色は、アートワークが置かれているカードの地色（--surface）と
      全く同じ色にする（ページ背景の --bg で塗るとカードとの間にわずかな色差が出る） */
@@ -1890,15 +1936,13 @@
     var halfGap = step * 0.30;   /* 棒の太さは間隔の約4割。残りは隙間にする */
     /* 全ての棒を1つのパスにする：各棒は内側の端（半径R0）から外向きに伸びる細長い四角形。
        棒同士は重ならないので、そのままクリップしてジャケット画像を流し込める */
-    var idleSpec = !playerIsPlaying;
     ctx.beginPath();
     for(var i = 0; i < SPEC_BARS; i++){
       var th = i * step - Math.PI / 2;
       var band = spec.bands[i];
       /* 長さ：普段は短めにばらつき、値が大きい棒だけぐっと長く伸びる。
-         停止中は輪が細い点線に見えてしまわないよう、最低限の長さを確保する */
-      var len = idleSpec ? H * (0.030 + Math.max(band, 0.25) * 0.05)
-                         : H * (0.016 + Math.pow(band, 2.1) * 0.175);
+         停止中も同じ式で描く（bands が更新されないため、止まった瞬間の長さで凍結される） */
+      var len = H * (0.016 + Math.pow(band, 2.1) * 0.175);
       var ro = Math.min(R0 + len, maxR);
       var a1 = th - halfGap, a2 = th + halfGap;
       var c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2);
@@ -1908,15 +1952,8 @@
       ctx.lineTo(cx + c2 * R0, cy + s2 * R0);
       ctx.closePath();
     }
-    if(idleSpec){
-      /* 停止中：棒の中に画像は映さず、テーマ色でうっすら塗って輪として見せる（中央の黒い空洞はそのまま空けておく） */
-      ctx.save();
-      ctx.globalAlpha = 0.32;
-      ctx.fillStyle = specColors().accent;
-      ctx.fill();
-      ctx.restore();
-      return;
-    }
+    /* 再生中・停止中とも、棒の中にはジャケット画像を映す。停止中は bands が
+       止まった瞬間の値のままなので、最後のフレームがそのまま凍結表示になる */
     ctx.save();
     ctx.clip();
     var img = $("nowArtwork");
@@ -1984,7 +2021,7 @@
     } else {
       spec.running = false;
       if(spec.raf){ cancelAnimationFrame(spec.raf); spec.raf = 0; }
-      specDraw(); /* 停止時はテーマ色の輪として描き直す */
+      specDraw(); /* 停止時は、止まった瞬間のフレーム（ジャケットが映った棒）のまま描き直して凍結させる */
     }
   }
   function syncSpectrum(){
@@ -3997,6 +4034,224 @@
     }
   });
 
+  /* ---------- 歌詞（無料の歌詞データベース LRCLIB から取得） ----------
+     通常の再生画面と車モードの両方に歌詞ボタンを置き、押すとその場に歌詞エリアが開く。
+     取得は曲名・アーティスト名で LRCLIB を検索し、YouTube の曲名に付く【】や MV 等の
+     表記は検索前に取り除く。同期歌詞（LRC）があれば再生位置に合わせて行をハイライトし、
+     無ければ通常テキストで出す。見つからなければエリア内にその旨を出す（ポップアップは使わない）。
+     エリアは内部スクロールなので、再生画面の1画面構成は崩れない。 */
+  var lyricsCache = {};   // videoId -> {lines:[{time,text}]|null, plain:""} または {none:true}
+  var lyricsState = { videoId: null, status: "idle", lines: null, plain: "", active: -1 }; // status: idle/loading/ok/none
+  var lyricsLoadingFor = null;
+  var lyricsOpen = false;
+  var carLyricsOpen = false;
+  var lyricsUserScrollUntil = 0; // ユーザーが手でスクロールした直後は自動スクロールしない
+
+  function lyricsAnyOpen(){ return lyricsOpen || carLyricsOpen; }
+  /* YouTube の曲名に付く装飾（【】・[]・（）や MV／Official 等）を取り除いて検索用に整える */
+  function cleanLyricText(s){
+    var out = String(s || "");
+    out = out.replace(/【[^】]*】/g, " ");
+    out = out.replace(/\[[^\]]*\]/g, " ");
+    out = out.replace(/（[^）]*）/g, " ");
+    out = out.replace(/\([^)]*\)/g, " ");
+    out = out.replace(/\b(official|music\s*video|lyrics?\s*video|mv|pv)\b/gi, " ");
+    out = out.replace(/(公式|ミュージックビデオ|歌詞付き|字幕)/g, " ");
+    return out.replace(/\s+/g, " ").trim();
+  }
+  function cleanLyricArtist(s){
+    var out = String(s || "");
+    out = out.replace(/\s*-\s*Topic\s*$/i, "");
+    out = out.replace(/\bVEVO\b/gi, "");
+    out = out.replace(/公式/g, "");
+    return out.replace(/\s+/g, " ").trim();
+  }
+  /* 検索の試行パターン：そのまま → 「アーティスト - 曲名」分割の両順 → 曲名のみ */
+  function lyricAttempts(t){
+    var title = cleanLyricText(t && t.title);
+    var artist = cleanLyricArtist(t && t.artist);
+    var attempts = [];
+    function push(track, art){
+      track = (track || "").trim(); art = (art || "").trim();
+      if(!track) return;
+      for(var i = 0; i < attempts.length; i++){
+        if(attempts[i].track === track && attempts[i].artist === art) return;
+      }
+      attempts.push({ track: track, artist: art });
+    }
+    push(title, artist);
+    var dash = title.split(/\s+[-–—]\s+/);
+    if(dash.length === 2){ push(dash[1], dash[0]); push(dash[0], dash[1]); }
+    var slash = title.split(/\s*\/\s*/);
+    if(slash.length === 2){ push(slash[1], slash[0]); push(slash[0], slash[1]); }
+    push(title, "");
+    return attempts.slice(0, 5);
+  }
+  function parseLrc(text){
+    var lines = [];
+    String(text || "").split(/\r?\n/).forEach(function(line){
+      var tags = line.match(/\[\d+:\d+(?:\.\d+)?\]/g);
+      if(!tags) return;
+      var txt = line.replace(/\[[^\]]*\]/g, "").trim();
+      tags.forEach(function(tag){
+        var m = tag.match(/\[(\d+):(\d+(?:\.\d+)?)\]/);
+        if(m) lines.push({ time: (+m[1]) * 60 + parseFloat(m[2]), text: txt });
+      });
+    });
+    lines.sort(function(a, b){ return a.time - b.time; });
+    return lines;
+  }
+  function pickLyricsResult(results, t){
+    if(!Array.isArray(results) || !results.length) return null;
+    var dur = (t && typeof t.durationSec === "number" && t.durationSec > 0) ? t.durationSec : 0;
+    var best = null, bestScore = -1;
+    results.forEach(function(r){
+      if(!r) return;
+      var s = -1;
+      if(r.syncedLyrics) s = 100;
+      else if(r.plainLyrics) s = 10;
+      if(s < 0) return;
+      if(dur && typeof r.duration === "number") s -= Math.min(40, Math.abs(r.duration - dur));
+      if(s > bestScore){ bestScore = s; best = r; }
+    });
+    return best;
+  }
+  function fetchLyricsAttempt(attempt){
+    var url = "https://lrclib.net/api/search?track_name=" + encodeURIComponent(attempt.track);
+    if(attempt.artist) url += "&artist_name=" + encodeURIComponent(attempt.artist);
+    return fetch(url).then(function(r){ return r.ok ? r.json() : []; }).catch(function(){ return []; });
+  }
+  function loadLyricsFor(videoId, t){
+    if(lyricsLoadingFor === videoId) return;
+    lyricsLoadingFor = videoId;
+    lyricsState.status = "loading";
+    renderLyrics();
+    var attempts = lyricAttempts(t);
+    var i = 0;
+    function next(){
+      if(lyricsState.videoId !== videoId){ lyricsLoadingFor = null; return; } // 途中で曲が変わったら打ち切る
+      if(i >= attempts.length){
+        lyricsLoadingFor = null;
+        lyricsCache[videoId] = { none: true };
+        lyricsState.status = "none"; lyricsState.lines = null; lyricsState.plain = "";
+        renderLyrics();
+        return;
+      }
+      var at = attempts[i++];
+      fetchLyricsAttempt(at).then(function(results){
+        var best = pickLyricsResult(results, t);
+        if(!best){ next(); return; }
+        lyricsLoadingFor = null;
+        var entry = { lines: best.syncedLyrics ? parseLrc(best.syncedLyrics) : null, plain: best.plainLyrics || "" };
+        if(entry.lines && !entry.lines.length) entry.lines = null;
+        lyricsCache[videoId] = entry;
+        if(lyricsState.videoId === videoId){
+          lyricsState.status = "ok"; lyricsState.lines = entry.lines; lyricsState.plain = entry.plain; lyricsState.active = -1;
+          renderLyrics();
+        }
+      });
+    }
+    next();
+  }
+  function lyricsHtml(){
+    if(lyricsState.status === "loading") return '<p class="lyrics-msg">歌詞を読み込み中…</p>';
+    if(lyricsState.status === "none") return '<p class="lyrics-msg">歌詞が見つかりませんでした</p>';
+    if(lyricsState.status !== "ok") return '<p class="lyrics-msg">歌詞はまだ読み込んでいません</p>';
+    if(lyricsState.lines){
+      return lyricsState.lines.map(function(l, i){
+        return '<div class="lyrics-line" data-li="' + i + '">' + (l.text ? esc(l.text) : "&nbsp;") + '</div>';
+      }).join("");
+    }
+    if(lyricsState.plain){
+      return lyricsState.plain.split(/\r?\n/).map(function(l){
+        return '<div class="lyrics-line">' + (l.trim() ? esc(l) : "&nbsp;") + '</div>';
+      }).join("");
+    }
+    return '<p class="lyrics-msg">歌詞が見つかりませんでした</p>';
+  }
+  function renderLyrics(){
+    var h = lyricsHtml();
+    var b1 = $("lyricsBody"); if(b1) b1.innerHTML = h;
+    var b2 = $("carLyricsBody"); if(b2) b2.innerHTML = h;
+    lyricsState.active = -1;
+  }
+  /* 曲が変わったら歌詞も追随させる（エリアが開いていれば新しい曲の歌詞を取りに行く） */
+  function refreshLyricsForTrack(){
+    if(!lyricsCache) return;
+    var idx = currentResultIdx();
+    var t = idx >= 0 ? state.result[idx] : null;
+    var vid = t && t.videoId ? t.videoId : null;
+    if(lyricsState.videoId === vid) return;
+    lyricsState.videoId = vid;
+    lyricsState.active = -1;
+    lyricsState.lines = null; lyricsState.plain = "";
+    if(!vid){ lyricsState.status = "idle"; renderLyrics(); return; }
+    var cached = lyricsCache[vid];
+    if(cached){
+      if(cached.none){ lyricsState.status = "none"; }
+      else { lyricsState.status = "ok"; lyricsState.lines = cached.lines; lyricsState.plain = cached.plain; }
+      renderLyrics();
+      return;
+    }
+    lyricsState.status = "idle";
+    renderLyrics();
+    if(lyricsAnyOpen()) loadLyricsFor(vid, t);
+  }
+  function ensureLyrics(){
+    var idx = currentResultIdx();
+    var t = idx >= 0 ? state.result[idx] : null;
+    if(!t || !t.videoId){ lyricsState.status = "none"; renderLyrics(); return; }
+    if(lyricsState.videoId !== t.videoId) refreshLyricsForTrack();
+    if(lyricsState.status === "idle") loadLyricsFor(t.videoId, t);
+  }
+  var lyricsBtn = $("lyricsBtn");
+  if(lyricsBtn) lyricsBtn.addEventListener("click", function(){
+    lyricsOpen = !lyricsOpen;
+    var p = $("lyricsPanel"); if(p) p.hidden = !lyricsOpen;
+    lyricsBtn.setAttribute("aria-expanded", String(lyricsOpen));
+    if(lyricsOpen) ensureLyrics();
+  });
+  var carLyricsBtnEl = $("carLyricsBtn");
+  if(carLyricsBtnEl) carLyricsBtnEl.addEventListener("click", function(){
+    carLyricsOpen = !carLyricsOpen;
+    var p = $("carLyricsPanel"); if(p) p.hidden = !carLyricsOpen;
+    carLyricsBtnEl.setAttribute("aria-expanded", String(carLyricsOpen));
+    if(carLyricsOpen) ensureLyrics();
+  });
+  ["lyricsPanel", "carLyricsPanel"].forEach(function(id){
+    var p = $(id); if(!p) return;
+    p.addEventListener("wheel", function(){ lyricsUserScrollUntil = Date.now() + 5000; }, { passive: true });
+    p.addEventListener("touchmove", function(){ lyricsUserScrollUntil = Date.now() + 5000; }, { passive: true });
+  });
+  /* 同期歌詞のハイライト：再生位置に合わせて現在の行を目立たせ、その行が見えるようエリア内をスクロールする */
+  setInterval(function(){
+    if(!lyricsAnyOpen() || !lyricsState.lines || !lyricsState.lines.length) return;
+    var cur = 0;
+    if(ytPlayer && ytPlayerReady){
+      try{ var c = ytPlayer.getCurrentTime(); if(typeof c === "number") cur = c; }catch(e){}
+    }
+    var lines = lyricsState.lines;
+    var act = -1;
+    for(var i = 0; i < lines.length; i++){
+      if(lines[i].time <= cur + 0.25) act = i; else break;
+    }
+    if(act === lyricsState.active) return;
+    lyricsState.active = act;
+    [["lyricsBody", "lyricsPanel"], ["carLyricsBody", "carLyricsPanel"]].forEach(function(pair){
+      var body = $(pair[0]); if(!body) return;
+      var prev = body.querySelector(".lyrics-line.active");
+      if(prev) prev.classList.remove("active");
+      if(act < 0) return;
+      var el = body.querySelector('[data-li="' + act + '"]');
+      if(!el) return;
+      el.classList.add("active");
+      var panel = $(pair[1]);
+      if(panel && !panel.hidden && Date.now() > lyricsUserScrollUntil){
+        panel.scrollTop = Math.max(0, el.offsetTop - panel.clientHeight / 2 + el.clientHeight / 2);
+      }
+    });
+  }, 400);
+
   /* ---------- 車モード ----------
      再生画面の「車モード」ボタンで全画面の専用レイアウトに切り替える。
      再生そのものは既存のプレイヤー（自動で次へ・ループ・背景再生・Media Session）を
@@ -4008,7 +4263,6 @@
   var carSeekTarget = 0;
   var carArtHome = null; // アートワークの元の置き場 {parent, next}
   var carGesture = null; // {pointerId,startX,startY,dx,dy,mode,baseCur,dur}
-  var carFlashTimer = null;
 
   function carCurrentTimes(){
     var cur = 0, dur = 0;
@@ -4064,11 +4318,6 @@
   function hideCarBig(){
     var o = $("carBigOverlay");
     if(o) o.hidden = true;
-  }
-  function flashCarBig(text){
-    showCarBig(text);
-    if(carFlashTimer) clearTimeout(carFlashTimer);
-    carFlashTimer = setTimeout(hideCarBig, 700);
   }
   function refreshCarArtwork(){
     requestAnimationFrame(function(){
@@ -4138,6 +4387,7 @@
     cm.addEventListener("pointerdown", function(e){
       if(e.button !== undefined && e.button > 0){ carGesture = null; return; }
       if(e.target.closest && e.target.closest("button")){ carGesture = null; return; } // ボタンの上はタップ操作に任せる
+      if(e.target.closest && e.target.closest("#carLyricsPanel")){ carGesture = null; return; } // 歌詞エリアの上はスクロールに任せる
       var times = carCurrentTimes();
       carGesture = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0, mode: null, baseCur: times.cur, dur: times.dur };
     });
@@ -4183,8 +4433,9 @@
         }
         syncCarProgress();
       } else if(g.mode === "vertical" && commit){
-        if(g.dy <= -60){ flashCarBig("次の曲"); goNextTrack(); }
-        else if(g.dy >= 60){ flashCarBig("前の曲"); goPrevTrack(); }
+        /* 上下スワイプでの曲変更では、前／次の曲の表示（オーバーレイ）は出さない */
+        if(g.dy <= -60){ goNextTrack(); }
+        else if(g.dy >= 60){ goPrevTrack(); }
       }
     }
     cm.addEventListener("pointerup", function(){ carGestureEnd(true); });
