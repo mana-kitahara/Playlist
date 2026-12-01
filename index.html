@@ -761,16 +761,25 @@
       }
       .car-enter-btn svg{width:27px;height:27px;display:block;fill:var(--red);flex:none}
       .car-enter-btn:active{transform:scale(.98)}
-      /* 車モードへの入口：アートワークの右上に重ねる🚗だけのボタン（車モード中はアートワークごと移動するが隠す） */
+      /* 車モードへの入口：アートワークの右上に重ねる車ボタン。テーマのアクセント色の
+         丸ボタンに、丸みのある可愛い車のアイコンをアクセント上の文字色（--on-accent）で描く。
+         テーマを変えるとボタンの地色も車の差し色（窓・ライト等）も一緒に追随する。
+         車モード中はアートワークごと車モード側へ移動するが、その間は隠す */
       .car-art-btn{
         position:absolute;top:10px;right:10px;z-index:6;
-        width:54px;height:54px;min-width:54px;min-height:54px;border-radius:50%;
-        border:1.5px solid rgba(255,255,255,.92);background:rgba(18,18,18,.68);color:#fff;
-        font-size:27px;line-height:1;cursor:pointer;padding:0;
+        width:56px;height:56px;min-width:56px;min-height:56px;border-radius:50%;
+        border:2px solid color-mix(in srgb, var(--on-accent) 75%, transparent);
+        background:var(--red);color:var(--on-accent);
+        cursor:pointer;padding:0;
         display:flex;align-items:center;justify-content:center;
-        box-shadow:0 3px 10px rgba(0,0,0,.35);
+        box-shadow:0 6px 18px color-mix(in srgb, var(--red) 48%, transparent),0 2px 6px rgba(0,0,0,.28);
+        transition:transform .1s ease, background .15s ease;
       }
-      .car-art-btn:active{transform:scale(.94)}
+      .car-art-btn svg{width:38px;height:38px;display:block;flex:none}
+      .car-art-btn svg .cb-main{fill:var(--on-accent)}
+      .car-art-btn svg .cb-cut{fill:var(--red)}
+      .car-art-btn svg .cb-smile{fill:none;stroke:var(--red);stroke-width:2.1;stroke-linecap:round}
+      .car-art-btn:active{transform:scale(.92)}
       body.car-on .car-art-btn{display:none}
       /* 車モードのループボタン（通常画面と同じ3段階切替・「1」の印も同じ見た目） */
       .car-loop-btn{position:relative}
@@ -1119,7 +1128,7 @@
               <span class="artwork-ph" id="artworkPh" aria-hidden="true">♪</span>
               <img class="artwork-img" id="nowArtwork" alt="" hidden>
               <canvas class="artwork-fx" id="artworkFx" aria-hidden="true"></canvas>
-              <button class="car-art-btn" id="carEnterBtn" type="button" aria-label="車モードに切り替える">🚗</button>
+              <button class="car-art-btn" id="carEnterBtn" type="button" aria-label="車モードに切り替える"><svg viewBox="0 0 48 48" aria-hidden="true"><path class="cb-main" d="M38.5 2.5l1.3 3.4 3.4 1.3-3.4 1.3-1.3 3.4-1.3-3.4-3.4-1.3 3.4-1.3z"/><path class="cb-main" d="M12.5 27c.8-7.8 5.2-12.5 11.5-12.5S34.7 19.2 35.5 27z"/><rect class="cb-main" x="4.5" y="24.5" width="39" height="10.5" rx="5.25"/><path class="cb-cut" d="M17.2 24.5c.4-4.3 2.3-6.9 5.5-7.7v7.7z"/><path class="cb-cut" d="M25.3 16.8c3.2.8 5.1 3.4 5.5 7.7h-5.5z"/><circle class="cb-cut" cx="39.8" cy="29.3" r="1.9"/><circle class="cb-cut" cx="8.2" cy="29.3" r="1.9"/><path class="cb-smile" d="M21.2 29.6c.9 1.1 1.8 1.6 2.8 1.6s1.9-.5 2.8-1.6"/><circle class="cb-cut" cx="18.6" cy="28.6" r="1.15" opacity=".75"/><circle class="cb-cut" cx="29.4" cy="28.6" r="1.15" opacity=".75"/><circle class="cb-main" cx="14.5" cy="35.5" r="5"/><circle class="cb-main" cx="33.5" cy="35.5" r="5"/><circle class="cb-cut" cx="14.5" cy="35.5" r="2.1"/><circle class="cb-cut" cx="33.5" cy="35.5" r="2.1"/></svg></button>
             </div>
             <div class="player-frame-wrap" aria-hidden="true">
               <div id="ytPlayer"></div>
@@ -1901,12 +1910,41 @@
      や単色塗りではなく、画像そのものが棒の中に映る）。
      ※ YouTube埋め込みの音声は仕組み上 Web Audio API で解析できないため、実際の
        周波数データではなく、再生中だけ音楽らしく揺れる疑似モーションで長さを変える。
-     停止中はテーマ色では描かず、止まった瞬間の棒の長さのままジャケットが映った
-     フレームを凍結して見せる（棒の長さを更新しないので、そのまま静止する）。 */
+     停止中はテーマ色では描かず、再生中のフレームを別キャンバスへ控えておき、
+     止まった瞬間の絵そのものを貼って凍結して見せる。棒の値を最小まで減衰させたり、
+     細い輪に描き直したりはしない。まだ一度も再生していない曲では、中くらいの
+     長さでバラついた棒（specSeedBands）にジャケットが映った輪を描いておく。 */
   var SPEC_BARS = 90;
-  var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0, spikeTimer: 0 };
+  var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0, spikeTimer: 0, frozen: null, hasFrozen: false, frozenActive: false, frozenTheme: "", vid: "", lastCap: 0 };
   for(var specI = 0; specI < SPEC_BARS; specI++){ spec.bands.push(0.3); spec.targets.push(0.3); }
+  /* 棒の初期パターン：まだ一度も再生していない曲でも、細い輪ではなく
+     中くらいの長さでバラついた棒にジャケットが映った輪になるよう種をまく */
+  function specSeedBands(){
+    for(var i = 0; i < SPEC_BARS; i++){
+      var wave = 0.5 + 0.5 * Math.sin(i * 0.55 + Math.sin(i * 0.13) * 2.1);
+      var v = 0.36 + wave * 0.3 + Math.random() * 0.12;
+      if(i % 9 === 4) v = 0.78 + Math.random() * 0.18; /* ところどころ長めの棒も混ぜる */
+      v = Math.max(0.32, Math.min(0.97, v));
+      spec.bands[i] = v;
+      spec.targets[i] = v;
+    }
+  }
+  specSeedBands();
   function specCanvas(){ return $("artworkFx"); }
+  function specThemeKey(){ return (document.documentElement.getAttribute("data-base") || "") + "/" + (document.documentElement.getAttribute("data-accent") || ""); }
+  /* 再生中のフレームをそのまま別キャンバスへ控えておく。一時停止したら棒の値を
+     計算し直さず、この控えたフレームをそのまま表示して凍結させる */
+  function specCaptureFrozen(){
+    var cv = specCanvas(); if(!cv || !cv.width || !cv.height || !cv.clientWidth || !cv.clientHeight) return;
+    if(!spec.frozen) spec.frozen = document.createElement("canvas");
+    if(spec.frozen.width !== cv.width || spec.frozen.height !== cv.height){ spec.frozen.width = cv.width; spec.frozen.height = cv.height; }
+    var fx = spec.frozen.getContext("2d"); if(!fx) return;
+    fx.setTransform(1, 0, 0, 1, 0, 0);
+    fx.clearRect(0, 0, spec.frozen.width, spec.frozen.height);
+    try{ fx.drawImage(cv, 0, 0); }catch(e){ return; }
+    spec.frozenTheme = specThemeKey();
+    spec.hasFrozen = true;
+  }
   /* スペクトラムの土台色は、アートワークが置かれているカードの地色（--surface）と
      全く同じ色にする（ページ背景の --bg で塗るとカードとの間にわずかな色差が出る） */
   var specColorCache = { key: "", bg: "#141416", soft: "#1f1f22", accent: "#ff3b30" };
@@ -1946,6 +1984,15 @@
        ジャケット画像は全面には出さず、放射状の棒（バー）の中だけに映す */
     ctx.fillStyle = specColors().bg;
     ctx.fillRect(0, 0, w, h);
+    /* 一時停止中は、止まった瞬間のフレーム（控えておいたキャンバスの絵）をそのまま
+       貼って凍結させる。棒の長さを計算し直すと細い輪になってしまうので、ここで描き終える。
+       テーマが変わっていたら土台色が合わないので、そのときだけ通常の描画に任せる
+       （棒の値は止まった瞬間のまま変わっていないので、同じ長さの輪になる） */
+    if(!spec.running && spec.frozenActive && spec.hasFrozen && spec.frozen && spec.frozenTheme === specThemeKey()){
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.drawImage(spec.frozen, 0, 0, cv.width, cv.height);
+      return;
+    }
     var cx = w / 2, cy = h / 2;
     var H = Math.min(w, h); /* 16:9 なので実質アートワークの高さ */
     var R0 = H * 0.295;          /* 棒の内側の端が並ぶ円の半径。土台の円の線は描かず、この端の並びが円を形作る */
@@ -2026,26 +2073,41 @@
     spec.t += dt;
     specUpdateBands(dt);
     specDraw();
+    if(ts - spec.lastCap > 150){ spec.lastCap = ts; specCaptureFrozen(); } /* 止めた瞬間に使えるよう、再生中のフレームを控え続ける */
     spec.raf = requestAnimationFrame(specLoop);
   }
   function specSetRunning(on){
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if(on && !reduce){
+      spec.frozenActive = false; /* 再生中は凍結表示をやめ、棒を動かす */
       if(!spec.running){
         spec.running = true;
         spec.lastTs = performance.now();
         spec.raf = requestAnimationFrame(specLoop);
       }
     } else {
+      var wasRunning = spec.running;
       spec.running = false;
       if(spec.raf){ cancelAnimationFrame(spec.raf); spec.raf = 0; }
-      specDraw(); /* 停止時は、止まった瞬間のフレーム（ジャケットが映った棒）のまま描き直して凍結させる */
+      /* 止まった瞬間に画面へ出ているフレームをそのまま控え、以後はそれを貼って凍結させる。
+         棒の値を最小まで減衰させたり、細い輪に描き直したりはしない */
+      if(wasRunning) specCaptureFrozen();
+      spec.frozenActive = !!(spec.hasFrozen && spec.frozenTheme === specThemeKey());
+      specDraw();
     }
   }
   function syncSpectrum(){
     var cv = specCanvas(); if(!cv) return;
     var idx = currentResultIdx();
-    var has = idx >= 0 && !!(state.result[idx] && state.result[idx].videoId);
+    var vid = idx >= 0 && state.result[idx] ? (state.result[idx].videoId || "") : "";
+    if(vid !== spec.vid){
+      /* 曲が変わったら、前の曲の凍結フレームは捨てて、新しい曲用に中くらいの長さの棒で種をまき直す */
+      spec.vid = vid;
+      spec.hasFrozen = false;
+      spec.frozenActive = false;
+      specSeedBands();
+    }
+    var has = !!vid;
     cv.style.display = has ? "" : "none";
     if(!has){ specSetRunning(false); return; }
     specResize();
