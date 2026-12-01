@@ -56,6 +56,9 @@
         --on-accent:#ffffff;
         --seek-rest-edge:#7c7c7c;
         --seek-rest-fill:#484848;
+        /* 歌詞：歌っていない行は地色へ沈ませ、現在行は暗い地では白くはっきり見せる */
+        --lyrics-on:#ffffff;
+        --lyrics-dim:color-mix(in srgb, var(--ink) 40%, var(--bg));
         --radius:14px;
         --radius-sm:9px;
         color-scheme:dark;
@@ -73,6 +76,8 @@
         --green:#0e7a55;
         --seek-rest-edge:#d5d5d1;
         --seek-rest-fill:#e4e4e0;
+        /* 歌詞の現在行は明るい地では暗くはっきり見せる */
+        --lyrics-on:#161616;
         color-scheme:light;
       }
       :root[data-base="black"]{
@@ -857,14 +862,13 @@
         border:1px solid var(--line);border-radius:12px;background:var(--bg);
         max-height:min(320px,38dvh);overflow-y:auto;overscroll-behavior:contain;
       }
-      /* 歌詞の行：少し大きめ・濃いめの文字と広めの行間で読みやすくする。同期歌詞の行はタップでその時刻へシークできる */
-      .lyrics-line{font-size:17px;line-height:1.95;color:var(--ink-2);overflow-wrap:anywhere;padding:3px 10px 3px 12px;border-radius:8px}
+      /* 歌詞の行：歌っていない行は文字色を地色へ沈ませて薄く見せる。同期歌詞の行はタップでその時刻へシークできる */
+      .lyrics-line{font-size:17px;line-height:1.95;color:var(--lyrics-dim);overflow-wrap:anywhere;padding:3px 10px 3px 12px;border-radius:8px}
       .lyrics-line[data-li]{cursor:pointer}
-      /* 現在行：控えめな強調にする。背景ハイライトはごく薄く、文字色もテーマ色へ少し寄せるだけにし、
-         太さも一段だけ上げる（左端のマーカーは付けない） */
+      /* 現在行：背景ハイライトは付けず、ほかの行を沈ませた分だけ浮かび上がらせる。
+         文字色は地が暗いテーマでは白、地が明るいテーマでは濃色（--lyrics-on）にしてはっきり見せる */
       .lyrics-line.active{
-        color:color-mix(in srgb, var(--red) 55%, var(--ink));font-weight:700;
-        background:color-mix(in srgb, var(--red) 6%, transparent);
+        color:var(--lyrics-on);font-weight:700;
       }
       /* 歌詞エリア右上の閉じるボタン（✕）：歌詞表示中は「歌詞」ボタンの代わりにこれで閉じる */
       .lyrics-close-btn{
@@ -900,7 +904,8 @@
         position:relative;flex:none;height:239px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
         border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:58px 18px 14px;
       }
-      .car-lyrics-panel .lyrics-line{font-size:24px;line-height:1.9;color:var(--ink-2);padding:5px 12px 5px 14px}
+      .car-lyrics-panel .lyrics-line{font-size:24px;line-height:1.9;color:var(--lyrics-dim);padding:5px 12px 5px 14px}
+      .car-lyrics-panel .lyrics-line.active{color:var(--lyrics-on)}
       .car-lyrics-panel .lyrics-msg{font-size:18px}
       .car-lyrics-panel .lyrics-back-btn{font-size:16px;min-height:48px;padding:10px 20px}
       /* 車モードで歌詞を開いている間は、アートワークと曲名を小さくして歌詞エリアに高さを回す */
@@ -1955,15 +1960,13 @@
      や単色塗りではなく、画像そのものが棒の中に映る）。
      ※ YouTube埋め込みの音声は仕組み上 Web Audio API で解析できないため、実際の
        周波数データではなく、再生中だけ音楽らしく揺れる疑似モーションで長さを変える。
-     停止中はテーマ色では描かず、再生中のフレームを別キャンバスへ控えておき、
-     止まった瞬間の絵そのものを貼って凍結して見せる。棒の値を最小まで減衰させたり、
-     細い輪に描き直したりはしない。まだ一度も再生していない曲では、中くらいの
-     長さでバラついた棒（specSeedBands）にジャケットが映った輪を描いておく。 */
+     停止中は音が出ていないので、全ての棒を最小の長さにして、ジャケットの色が
+     わずかに映る細い点線状の輪を静止表示する。再生を始めると通常のアニメーションに戻る。 */
   var SPEC_BARS = 90;
-  var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0, spikeTimer: 0, frozen: null, hasFrozen: false, frozenActive: false, frozenTheme: "", vid: "", lastCap: 0 };
+  var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0, spikeTimer: 0, vid: "" };
   for(var specI = 0; specI < SPEC_BARS; specI++){ spec.bands.push(0.3); spec.targets.push(0.3); }
-  /* 棒の初期パターン：まだ一度も再生していない曲でも、細い輪ではなく
-     中くらいの長さでバラついた棒にジャケットが映った輪になるよう種をまく */
+  /* 棒の初期パターン：再生を始めた直後から自然なばらつきで揺れるよう種をまく
+     （停止中の表示は bands によらず最小の輪で固定する） */
   function specSeedBands(){
     for(var i = 0; i < SPEC_BARS; i++){
       var wave = 0.5 + 0.5 * Math.sin(i * 0.55 + Math.sin(i * 0.13) * 2.1);
@@ -1976,20 +1979,6 @@
   }
   specSeedBands();
   function specCanvas(){ return $("artworkFx"); }
-  function specThemeKey(){ return (document.documentElement.getAttribute("data-base") || "") + "/" + (document.documentElement.getAttribute("data-accent") || ""); }
-  /* 再生中のフレームをそのまま別キャンバスへ控えておく。一時停止したら棒の値を
-     計算し直さず、この控えたフレームをそのまま表示して凍結させる */
-  function specCaptureFrozen(){
-    var cv = specCanvas(); if(!cv || !cv.width || !cv.height || !cv.clientWidth || !cv.clientHeight) return;
-    if(!spec.frozen) spec.frozen = document.createElement("canvas");
-    if(spec.frozen.width !== cv.width || spec.frozen.height !== cv.height){ spec.frozen.width = cv.width; spec.frozen.height = cv.height; }
-    var fx = spec.frozen.getContext("2d"); if(!fx) return;
-    fx.setTransform(1, 0, 0, 1, 0, 0);
-    fx.clearRect(0, 0, spec.frozen.width, spec.frozen.height);
-    try{ fx.drawImage(cv, 0, 0); }catch(e){ return; }
-    spec.frozenTheme = specThemeKey();
-    spec.hasFrozen = true;
-  }
   /* スペクトラムの土台色は、アートワークが置かれているカードの地色（--surface）と
      全く同じ色にする（ページ背景の --bg で塗るとカードとの間にわずかな色差が出る） */
   var specColorCache = { key: "", bg: "#141416", soft: "#1f1f22", accent: "#ff3b30" };
@@ -2033,15 +2022,8 @@
        ジャケット画像は全面には出さず、放射状の棒（バー）の中だけに映す */
     ctx.fillStyle = specColors().bg;
     ctx.fillRect(0, 0, w, h);
-    /* 一時停止中は、止まった瞬間のフレーム（控えておいたキャンバスの絵）をそのまま
-       貼って凍結させる。棒の長さを計算し直すと細い輪になってしまうので、ここで描き終える。
-       テーマが変わっていたら土台色が合わないので、そのときだけ通常の描画に任せる
-       （棒の値は止まった瞬間のまま変わっていないので、同じ長さの輪になる） */
-    if(!spec.running && spec.frozenActive && spec.hasFrozen && spec.frozen && spec.frozenTheme === specThemeKey() && spec.frozen.width === cv.width && spec.frozen.height === cv.height){
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.drawImage(spec.frozen, 0, 0, cv.width, cv.height);
-      return;
-    }
+    /* 停止中（音が出ていない状態）は、全ての棒を最小の長さにして細い輪を静止表示する */
+    var paused = !spec.running;
     var cx = w / 2, cy = h / 2;
     var H = Math.min(w, h); /* 16:9 なので実質アートワークの高さ */
     var R0 = H * 0.295;          /* 棒の内側の端が並ぶ円の半径。土台の円の線は描かず、この端の並びが円を形作る */
@@ -2053,9 +2035,9 @@
     ctx.beginPath();
     for(var i = 0; i < SPEC_BARS; i++){
       var th = i * step - Math.PI / 2;
-      var band = spec.bands[i];
-      /* 長さ：普段は短めにばらつき、値が大きい棒だけぐっと長く伸びる。
-         停止中も同じ式で描く（bands が更新されないため、止まった瞬間の長さで凍結される） */
+      /* 停止中は bands を使わず、全ての棒を最小の長さ（0）にする */
+      var band = paused ? 0 : spec.bands[i];
+      /* 長さ：普段は短めにばらつき、値が大きい棒だけぐっと長く伸びる */
       var len = H * (0.016 + Math.pow(band, 2.1) * 0.175);
       var ro = Math.min(R0 + len, maxR);
       var a1 = th - halfGap, a2 = th + halfGap;
@@ -2066,8 +2048,7 @@
       ctx.lineTo(cx + c2 * R0, cy + s2 * R0);
       ctx.closePath();
     }
-    /* 再生中・停止中とも、棒の中にはジャケット画像を映す。停止中は bands が
-       止まった瞬間の値のままなので、最後のフレームがそのまま凍結表示になる */
+    /* 棒の中にはジャケット画像を映す。停止中は最小の棒の中に、色がわずかに映るだけにする */
     ctx.save();
     ctx.clip();
     var img = $("nowArtwork");
@@ -2076,7 +2057,9 @@
       var iw = img.naturalWidth, ih = img.naturalHeight;
       var sc = Math.max(w / iw, h / ih);
       var dw = iw * sc, dh = ih * sc;
+      if(paused) ctx.globalAlpha = 0.55; /* 停止中はジャケットの色を薄く映す */
       ctx.drawImage(img, (w - dw) / 2, (h - dh) / 2, dw, dh);
+      ctx.globalAlpha = 1;
     } else {
       /* 画像の読み込み前は、棒の場所だけテーマの地色でうっすら見えるようにしておく */
       ctx.fillStyle = specColors().soft;
@@ -2122,26 +2105,20 @@
     spec.t += dt;
     specUpdateBands(dt);
     specDraw();
-    if(ts - spec.lastCap > 150){ spec.lastCap = ts; specCaptureFrozen(); } /* 止めた瞬間に使えるよう、再生中のフレームを控え続ける */
     spec.raf = requestAnimationFrame(specLoop);
   }
   function specSetRunning(on){
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if(on && !reduce){
-      spec.frozenActive = false; /* 再生中は凍結表示をやめ、棒を動かす */
       if(!spec.running){
         spec.running = true;
         spec.lastTs = performance.now();
         spec.raf = requestAnimationFrame(specLoop);
       }
     } else {
-      var wasRunning = spec.running;
       spec.running = false;
       if(spec.raf){ cancelAnimationFrame(spec.raf); spec.raf = 0; }
-      /* 止まった瞬間に画面へ出ているフレームをそのまま控え、以後はそれを貼って凍結させる。
-         棒の値を最小まで減衰させたり、細い輪に描き直したりはしない */
-      if(wasRunning) specCaptureFrozen();
-      spec.frozenActive = !!(spec.hasFrozen && spec.frozenTheme === specThemeKey());
+      /* 停止したら、棒を最小の長さにした細い輪を静止表示する（specDraw 側で描き分ける） */
       specDraw();
     }
   }
@@ -2150,10 +2127,8 @@
     var idx = currentResultIdx();
     var vid = idx >= 0 && state.result[idx] ? (state.result[idx].videoId || "") : "";
     if(vid !== spec.vid){
-      /* 曲が変わったら、前の曲の凍結フレームは捨てて、新しい曲用に中くらいの長さの棒で種をまき直す */
+      /* 曲が変わったら、新しい曲用に棒の種をまき直す */
       spec.vid = vid;
-      spec.hasFrozen = false;
-      spec.frozenActive = false;
       specSeedBands();
     }
     var has = !!vid;
