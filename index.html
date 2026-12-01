@@ -791,9 +791,9 @@
       .car-loop-btn{position:relative}
       .car-loop-btn[data-loop="all"],.car-loop-btn[data-loop="one"]{color:var(--red);border-color:var(--red)}
       .car-loop-btn .loop-badge{
-        position:absolute;top:6px;right:6px;min-width:22px;height:22px;border-radius:999px;
-        background:var(--red);color:var(--on-accent);font-size:13px;font-weight:900;line-height:22px;text-align:center;
-        padding:0 4px;display:none;pointer-events:none;
+        position:absolute;top:4px;right:4px;min-width:19px;height:19px;border-radius:999px;
+        background:var(--red);color:var(--on-accent);font-size:11px;font-weight:900;line-height:19px;text-align:center;
+        padding:0 3px;display:none;pointer-events:none;
       }
       .car-loop-btn[data-loop="one"] .loop-badge{display:block}
       /* 車モード本体：全画面を覆う専用レイアウト。文字とボタンを特大にし、高コントラストにする */
@@ -820,14 +820,16 @@
       body.car-on .car-exit{display:flex}
       .car-exit:active{transform:scale(.94);background:transparent;color:var(--red);border-color:transparent}
       .car-art-slot{width:100%;margin-top:8px}
-      .car-art-slot .artwork-wrap{height:clamp(170px,32dvh,400px)}
+      /* 歌詞なしの車モード：曲名・アーティストと操作ボタンを一回り小さくした分、
+         アートワークを大きくする（高さの上限と dvh 比率を引き上げる） */
+      .car-art-slot .artwork-wrap{height:clamp(200px,37dvh,460px)}
       .car-info{transition:transform .18s ease;will-change:transform}
       .car-title{
-        font-size:clamp(34px,9.5vw,58px);font-weight:900;line-height:1.28;letter-spacing:.01em;
+        font-size:clamp(29px,8.2vw,48px);font-weight:900;line-height:1.28;letter-spacing:.01em;
         display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
       }
       .car-artist{
-        font-size:clamp(22px,6.2vw,36px);font-weight:700;line-height:1.35;color:var(--ink-2);
+        font-size:clamp(18px,5.3vw,29px);font-weight:700;line-height:1.35;color:var(--ink-2);
         margin-top:4px;overflow-wrap:anywhere;
         display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;
       }
@@ -838,19 +840,19 @@
       .car-times{display:flex;justify-content:space-between;font-family:"Archivo",sans-serif;font-size:22px;font-weight:700;color:var(--ink-2);margin-top:10px;line-height:1.3}
       .car-controls{display:flex;align-items:center;justify-content:space-evenly;gap:16px;margin-top:auto}
       .car-btn{
-        width:88px;height:88px;min-width:88px;min-height:88px;border-radius:50%;
+        width:72px;height:72px;min-width:72px;min-height:72px;border-radius:50%;
         border:2px solid var(--line);background:var(--surface-2);color:var(--ink);
         cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none;
       }
-      .car-btn svg{width:44px;height:44px;display:block;fill:currentColor;flex:none}
+      .car-btn svg{width:36px;height:36px;display:block;fill:currentColor;flex:none}
       .car-btn:active{transform:scale(.93)}
       .car-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
       .car-btn.main{
-        width:140px;height:140px;min-width:140px;min-height:140px;
+        width:112px;height:112px;min-width:112px;min-height:112px;
         background:var(--red);border-color:var(--red);color:var(--on-accent);
         box-shadow:0 12px 30px color-mix(in srgb, var(--red) 42%, transparent);
       }
-      .car-btn.main svg{width:70px;height:70px;fill:var(--on-accent)}
+      .car-btn.main svg{width:56px;height:56px;fill:var(--on-accent)}
       .car-hint{margin:2px 0 0;text-align:center;font-size:13px;font-weight:700;color:var(--muted);line-height:1.5}
       /* ジェスチャ中の大きな表示（シーク先の時刻のみ。曲送りでは何も出さない） */
       .car-big-overlay{
@@ -866,7 +868,7 @@
       .lyrics-enter-btn[aria-expanded="true"]{border-color:var(--red);color:var(--red)}
       /* 歌詞エリア：高さ上限付きの内部スクロールにして、再生画面の1画面構成を崩さない */
       .lyrics-panel{
-        position:relative;width:96%;margin:12px auto 0;padding:46px 16px 14px;
+        position:relative;width:96%;margin:12px auto 0;padding:8px 16px 14px;
         border:1px solid var(--line);border-radius:12px;background:var(--bg);
         max-height:min(320px,38dvh);overflow-y:auto;overscroll-behavior:contain;
       }
@@ -878,9 +880,12 @@
       .lyrics-line.active{
         color:var(--lyrics-on);font-weight:700;
       }
-      /* 歌詞エリア右上の閉じるボタン（✕）：歌詞表示中は「歌詞」ボタンの代わりにこれで閉じる */
+      /* 歌詞エリア右上の閉じるボタン（✕）：歌詞表示中は「歌詞」ボタンの代わりにこれで閉じる。
+         スクロールしても常に見えるよう、エリア内では sticky で右上に貼り付ける
+         （absolute だと歌詞と一緒にスクロールして流れてしまうため）。
+         ボタンは右寄せの1行を占め、その下を歌詞がスクロールする形にする */
       .lyrics-close-btn{
-        position:absolute;top:8px;right:8px;z-index:4;
+        position:sticky;top:8px;z-index:4;margin-left:auto;
         width:38px;height:38px;min-width:38px;min-height:38px;border-radius:50%;
         border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
         font-size:17px;font-weight:700;line-height:1;cursor:pointer;padding:0;
@@ -888,7 +893,7 @@
         box-shadow:0 2px 8px rgba(0,0,0,.22);
       }
       .lyrics-close-btn:active{transform:scale(.93);background:var(--red);color:var(--on-accent);border-color:var(--red)}
-      .car-lyrics-panel .lyrics-close-btn{top:10px;right:10px;width:50px;height:50px;min-width:50px;min-height:50px;font-size:22px}
+      .car-lyrics-panel .lyrics-close-btn{top:10px;width:50px;height:50px;min-width:50px;min-height:50px;font-size:22px}
       .lyrics-msg{font-size:14.5px;color:var(--muted);line-height:1.7;text-align:center;padding:10px 0;margin:0}
       /* 見つからなかったときの「もう一度探す」ボタン */
       .lyrics-retry-btn{
@@ -912,7 +917,7 @@
          中だけスクロールする */
       .car-lyrics-panel{
         position:relative;flex:none;height:183px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
-        border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:58px 18px 14px;
+        border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 18px 14px;
       }
       .car-lyrics-panel .lyrics-line{font-size:24px;line-height:1.9;color:var(--lyrics-dim);padding:5px 12px 5px 14px}
       .car-lyrics-panel .lyrics-line.active{color:var(--lyrics-on)}
