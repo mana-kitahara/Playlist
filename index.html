@@ -751,6 +751,73 @@
       .code-file p{margin:3px 0 10px;font-size:12px;color:var(--muted)}
       footer{margin-top:26px;font-size:12.5px;color:var(--muted);text-align:center}
 
+      /* ---------- 車モード ---------- */
+      /* 再生画面の「車モード」ボタン（操作列の下・幅いっぱいの大きめボタン） */
+      .car-enter-btn{
+        display:flex;align-items:center;justify-content:center;gap:10px;
+        width:96%;margin:14px auto 0;min-height:54px;padding:10px 16px;
+        border-radius:12px;border:1.5px solid var(--line);background:var(--surface-2);color:var(--ink);
+        font-size:16px;font-weight:900;cursor:pointer;
+      }
+      .car-enter-btn svg{width:27px;height:27px;display:block;fill:var(--red);flex:none}
+      .car-enter-btn:active{transform:scale(.98)}
+      /* 車モード本体：全画面を覆う専用レイアウト。文字とボタンを特大にし、高コントラストにする */
+      body.car-on{overflow:hidden}
+      .car-mode{
+        position:fixed;inset:0;z-index:200;background:var(--bg);color:var(--ink);
+        display:flex;flex-direction:column;gap:14px;
+        padding:calc(12px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom));
+        touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;
+      }
+      .car-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+      .car-pos{font-family:"Archivo","Noto Sans JP",sans-serif;font-size:21px;font-weight:800;line-height:1.3}
+      .car-exit{
+        width:68px;height:68px;min-width:68px;min-height:68px;border-radius:50%;flex:none;
+        border:2px solid var(--line);background:var(--surface-2);color:var(--ink);
+        font-size:34px;font-weight:700;line-height:1;cursor:pointer;
+        display:flex;align-items:center;justify-content:center;padding:0;
+      }
+      .car-exit:active{transform:scale(.94);background:var(--red);color:var(--on-accent);border-color:var(--red)}
+      .car-art-slot{width:100%}
+      .car-art-slot .artwork-wrap{height:clamp(170px,32dvh,400px)}
+      .car-info{transition:transform .18s ease;will-change:transform}
+      .car-title{
+        font-size:clamp(34px,9.5vw,58px);font-weight:900;line-height:1.28;letter-spacing:.01em;
+        display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+      }
+      .car-artist{
+        font-size:clamp(22px,6.2vw,36px);font-weight:700;line-height:1.35;color:var(--ink-2);
+        margin-top:6px;overflow-wrap:anywhere;
+        display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;
+      }
+      .car-progress{height:16px;border-radius:999px;background:var(--seek-rest-fill);overflow:hidden}
+      .car-progress-fill{height:100%;width:0%;background:var(--red);border-radius:999px}
+      .car-times{display:flex;justify-content:space-between;font-family:"Archivo",sans-serif;font-size:22px;font-weight:700;color:var(--ink-2);margin-top:6px;line-height:1.3}
+      .car-controls{display:flex;align-items:center;justify-content:space-evenly;gap:10px;margin-top:auto}
+      .car-btn{
+        width:88px;height:88px;min-width:88px;min-height:88px;border-radius:50%;
+        border:2px solid var(--line);background:var(--surface-2);color:var(--ink);
+        cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;flex:none;
+      }
+      .car-btn svg{width:44px;height:44px;display:block;fill:currentColor;flex:none}
+      .car-btn:active{transform:scale(.93)}
+      .car-btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+      .car-btn.main{
+        width:140px;height:140px;min-width:140px;min-height:140px;
+        background:var(--red);border-color:var(--red);color:var(--on-accent);
+        box-shadow:0 12px 30px color-mix(in srgb, var(--red) 42%, transparent);
+      }
+      .car-btn.main svg{width:70px;height:70px;fill:var(--on-accent)}
+      .car-hint{margin:2px 0 0;text-align:center;font-size:13px;font-weight:700;color:var(--muted);line-height:1.5}
+      /* ジェスチャ中の大きな表示（シーク先の時刻／曲送りのフィードバック） */
+      .car-big-overlay{
+        position:absolute;inset:0;z-index:5;pointer-events:none;
+        display:flex;align-items:center;justify-content:center;
+        background:rgba(0,0,0,.48);color:#fff;
+        font-family:"Archivo","Noto Sans JP",sans-serif;font-size:clamp(52px,15vw,92px);font-weight:800;line-height:1.1;
+        text-align:center;padding:20px;
+      }
+
       @media (max-width:560px){
         .track-row{flex-wrap:wrap;row-gap:2px}
         .tracklist .tt{flex:1 1 170px}
@@ -1025,6 +1092,10 @@
                 <span class="loop-badge" aria-hidden="true">1</span>
               </button></div>
             </div>
+            <button class="car-enter-btn" id="carEnterBtn" type="button" aria-label="車モードに切り替える">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
+              車モード
+            </button>
             <div class="now-playing-pos" id="nowPlayingPos">1曲目 / 全0曲</div>
             <div class="play-summary" id="playHero" hidden>
               <b class="play-total" id="playTotalTime">合計 0:00</b><br>
@@ -1052,6 +1123,30 @@
 
       <footer>YouTube / YouTube Music は Google LLC の商標です。</footer>
       </div><!-- /#appView -->
+    </div>
+
+    <!-- 車モード（全画面・大きな文字とボタン＋スワイプ／ドラッグ操作） -->
+    <div class="car-mode" id="carMode" hidden role="dialog" aria-modal="true" aria-label="車モード">
+      <div class="car-top">
+        <span class="car-pos" id="carPos">1曲目 / 全0曲</span>
+        <button class="car-exit" id="carExitBtn" type="button" aria-label="車モードを終了">✕</button>
+      </div>
+      <div class="car-art-slot" id="carArtSlot"></div>
+      <div class="car-info" id="carInfo">
+        <div class="car-title" id="carTitle">—</div>
+        <div class="car-artist" id="carArtist"></div>
+      </div>
+      <div class="car-seek">
+        <div class="car-progress"><div class="car-progress-fill" id="carProgressFill"></div></div>
+        <div class="car-times"><span id="carTimeCur">0:00</span><span id="carTimeDur">0:00</span></div>
+      </div>
+      <div class="car-controls">
+        <button class="car-btn" id="carPrevBtn" type="button" aria-label="前の曲へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.2v14H6zM19 5v14L9.5 12z"/></svg></button>
+        <button class="car-btn main" id="carPlayBtn" type="button" aria-label="再生／一時停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
+        <button class="car-btn" id="carNextBtn" type="button" aria-label="次の曲へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 5H18v14h-2.2zM5 5v14l9.5-7z"/></svg></button>
+      </div>
+      <p class="car-hint">上にスワイプで次の曲 ・ 下にスワイプで前の曲 ・ 左右にドラッグでシーク</p>
+      <div class="car-big-overlay" id="carBigOverlay" hidden><span id="carBigText"></span></div>
     </div>
 
     <div class="bottombar" id="bottomBar" role="region" aria-label="次の操作" hidden>
@@ -1674,6 +1769,7 @@
       if(playBtn){ playBtn.innerHTML = PLAY_ICON; playBtn.disabled = true; }
       var pb0 = $("playerPrevBtn"), nb0 = $("playerNextBtn");
       if(pb0) pb0.disabled = true; if(nb0) nb0.disabled = true;
+      syncCarUI();
       return;
     }
     var t = state.result[idx];
@@ -1721,6 +1817,7 @@
     if(nb) nb.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos >= playerQueue.length - 1;
     syncLoopBtn();
     updateMediaSession();
+    syncCarUI();
     // リスト側のハイライト
     document.querySelectorAll("#resultList li").forEach(function(li){
       var isCur = +li.getAttribute("data-result-idx") === idx;
@@ -3899,6 +3996,201 @@
       removeResultTrack(+t.getAttribute("data-del-result"));
     }
   });
+
+  /* ---------- 車モード ----------
+     再生画面の「車モード」ボタンで全画面の専用レイアウトに切り替える。
+     再生そのものは既存のプレイヤー（自動で次へ・ループ・背景再生・Media Session）を
+     そのまま使い、ここでは表示の同期とジェスチャ操作だけを担当する。
+     アートワーク（スペクトラムのキャンバスを含む）は、車モード中だけ
+     車モード側の置き場へ DOM ごと移動し、終了時に元の場所へ戻す。 */
+  var carModeOpen = false;
+  var carSeeking = false;
+  var carSeekTarget = 0;
+  var carArtHome = null; // アートワークの元の置き場 {parent, next}
+  var carGesture = null; // {pointerId,startX,startY,dx,dy,mode,baseCur,dur}
+  var carFlashTimer = null;
+
+  function carCurrentTimes(){
+    var cur = 0, dur = 0;
+    if(ytPlayer && ytPlayerReady){
+      try{
+        var c = ytPlayer.getCurrentTime(), d = ytPlayer.getDuration();
+        if(typeof c === "number") cur = c;
+        if(typeof d === "number") dur = d;
+      }catch(e){}
+    }
+    if(!(dur > 0)){
+      var idx = currentResultIdx();
+      var t = idx >= 0 ? state.result[idx] : null;
+      if(t && typeof t.durationSec === "number" && t.durationSec > 0) dur = t.durationSec;
+      var sb = $("seekBar");
+      if(sb && !carSeeking) cur = +sb.value || 0;
+    }
+    return { cur: cur, dur: dur };
+  }
+  function syncCarProgress(){
+    if(!carModeOpen || carSeeking) return;
+    var times = carCurrentTimes();
+    var fill = $("carProgressFill");
+    if(fill) fill.style.width = (times.dur > 0 ? Math.max(0, Math.min(100, times.cur / times.dur * 100)) : 0) + "%";
+    var cc = $("carTimeCur"); if(cc) cc.textContent = fmt(times.cur);
+    var cd = $("carTimeDur"); if(cd) cd.textContent = times.dur > 0 ? fmt(times.dur) : "長さ不明";
+  }
+  function syncCarUI(){
+    if(!carModeOpen) return;
+    var idx = currentResultIdx();
+    var t = idx >= 0 ? state.result[idx] : null;
+    var posEl = $("carPos");
+    if(posEl) posEl.textContent = t ? ((playerPos + 1) + "曲目 / 全" + playerQueue.length + "曲") : "再生できる曲がありません";
+    var ct = $("carTitle"); if(ct) ct.textContent = t ? (t.title || "—") : "—";
+    var ca = $("carArtist"); if(ca) ca.textContent = t ? (t.artist || "") : "";
+    var pb = $("carPlayBtn");
+    if(pb){
+      pb.innerHTML = playerIsPlaying ? PAUSE_ICON : PLAY_ICON;
+      pb.disabled = !t;
+      pb.setAttribute("aria-label", playerIsPlaying ? "一時停止" : "再生");
+    }
+    var pv = $("carPrevBtn"), nx = $("carNextBtn");
+    if(pv) pv.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos <= 0;
+    if(nx) nx.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos >= playerQueue.length - 1;
+    syncCarProgress();
+  }
+  setInterval(function(){ if(carModeOpen) syncCarProgress(); }, 500);
+
+  function showCarBig(text){
+    var o = $("carBigOverlay"), tx = $("carBigText");
+    if(o && tx){ tx.textContent = text; o.hidden = false; }
+  }
+  function hideCarBig(){
+    var o = $("carBigOverlay");
+    if(o) o.hidden = true;
+  }
+  function flashCarBig(text){
+    showCarBig(text);
+    if(carFlashTimer) clearTimeout(carFlashTimer);
+    carFlashTimer = setTimeout(hideCarBig, 700);
+  }
+  function refreshCarArtwork(){
+    requestAnimationFrame(function(){
+      specResize();
+      syncSpectrum();
+      if(!spec.running) specDraw();
+    });
+  }
+  function enterCarMode(){
+    if(carModeOpen) return;
+    var cm = $("carMode");
+    if(!cm) return;
+    carModeOpen = true;
+    cm.hidden = false;
+    document.body.classList.add("car-on");
+    var wrap = document.querySelector(".artwork-wrap");
+    var slot = $("carArtSlot");
+    if(wrap && slot){
+      carArtHome = { parent: wrap.parentNode, next: wrap.nextSibling };
+      slot.appendChild(wrap);
+    }
+    syncCarUI();
+    refreshCarArtwork();
+  }
+  function exitCarMode(){
+    if(!carModeOpen) return;
+    carModeOpen = false;
+    carSeeking = false;
+    carGesture = null;
+    hideCarBig();
+    var cm = $("carMode");
+    if(cm) cm.hidden = true;
+    document.body.classList.remove("car-on");
+    var wrap = document.querySelector(".artwork-wrap");
+    if(wrap && carArtHome && carArtHome.parent){
+      if(carArtHome.next && carArtHome.next.parentNode === carArtHome.parent) carArtHome.parent.insertBefore(wrap, carArtHome.next);
+      else carArtHome.parent.appendChild(wrap);
+    }
+    carArtHome = null;
+    refreshCarArtwork();
+  }
+
+  var carEnterBtn = $("carEnterBtn");
+  if(carEnterBtn) carEnterBtn.addEventListener("click", enterCarMode);
+  var carExitBtn = $("carExitBtn");
+  if(carExitBtn) carExitBtn.addEventListener("click", exitCarMode);
+  document.addEventListener("keydown", function(e){
+    if(carModeOpen && (e.key === "Escape" || e.key === "Esc")) exitCarMode();
+  });
+  var carPlayBtn = $("carPlayBtn");
+  if(carPlayBtn) carPlayBtn.addEventListener("click", function(){
+    /* 再生／一時停止は通常画面のボタンと同じ処理（プレイヤー作成待ちの再試行含む）に任せる */
+    var b = $("playerPlayBtn");
+    if(b && !b.disabled) b.click();
+  });
+  var carPrevBtn = $("carPrevBtn");
+  if(carPrevBtn) carPrevBtn.addEventListener("click", function(){ goPrevTrack(); });
+  var carNextBtn = $("carNextBtn");
+  if(carNextBtn) carNextBtn.addEventListener("click", function(){ goNextTrack(); });
+
+  /* ジェスチャ：縦の動きが大きければ曲変更、横の動きが大きければシーク。
+     方向は指を動かし始めた時点で決め、その後は変えない。
+     シークは「画面幅ぶんのドラッグ＝曲全体」で換算し、指を離した位置へ移動する */
+  (function bindCarGestures(){
+    var cm = $("carMode");
+    if(!cm) return;
+    cm.addEventListener("pointerdown", function(e){
+      if(e.button !== undefined && e.button > 0){ carGesture = null; return; }
+      if(e.target.closest && e.target.closest("button")){ carGesture = null; return; } // ボタンの上はタップ操作に任せる
+      var times = carCurrentTimes();
+      carGesture = { pointerId: e.pointerId, startX: e.clientX, startY: e.clientY, dx: 0, dy: 0, mode: null, baseCur: times.cur, dur: times.dur };
+    });
+    cm.addEventListener("pointermove", function(e){
+      if(!carGesture || e.pointerId !== carGesture.pointerId) return;
+      var dx = e.clientX - carGesture.startX;
+      var dy = e.clientY - carGesture.startY;
+      carGesture.dx = dx; carGesture.dy = dy;
+      if(!carGesture.mode){
+        if(Math.abs(dx) < 14 && Math.abs(dy) < 14) return;
+        carGesture.mode = Math.abs(dx) > Math.abs(dy) ? "seek" : "vertical";
+        if(carGesture.mode === "seek"){
+          if(carGesture.dur > 0) carSeeking = true;
+          else carGesture.mode = "none"; /* 長さ不明の曲はシークできない */
+        }
+      }
+      if(carGesture.mode === "seek" && carSeeking){
+        var w = cm.clientWidth || window.innerWidth || 360;
+        var target = carGesture.baseCur + (dx / w) * carGesture.dur;
+        carSeekTarget = Math.max(0, Math.min(carGesture.dur, target));
+        showCarBig(fmt(carSeekTarget));
+        var fill = $("carProgressFill");
+        if(fill) fill.style.width = (carGesture.dur > 0 ? (carSeekTarget / carGesture.dur * 100) : 0) + "%";
+        var cc = $("carTimeCur"); if(cc) cc.textContent = fmt(carSeekTarget);
+      } else if(carGesture.mode === "vertical"){
+        var info = $("carInfo");
+        if(info) info.style.transform = "translateY(" + Math.max(-48, Math.min(48, dy * 0.35)) + "px)";
+      }
+    });
+    function carGestureEnd(commit){
+      if(!carGesture) return;
+      var g = carGesture; carGesture = null;
+      var info = $("carInfo");
+      if(info) info.style.transform = "";
+      if(g.mode === "seek" && carSeeking){
+        carSeeking = false;
+        hideCarBig();
+        if(commit){
+          if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(carSeekTarget, true); }catch(e){} }
+          var sb = $("seekBar");
+          if(sb){ sb.value = Math.floor(carSeekTarget); syncSeekFill(sb); }
+          var sc = $("seekCur"); if(sc) sc.textContent = fmt(carSeekTarget);
+        }
+        syncCarProgress();
+      } else if(g.mode === "vertical" && commit){
+        if(g.dy <= -60){ flashCarBig("次の曲"); goNextTrack(); }
+        else if(g.dy >= 60){ flashCarBig("前の曲"); goPrevTrack(); }
+      }
+    }
+    cm.addEventListener("pointerup", function(){ carGestureEnd(true); });
+    cm.addEventListener("pointercancel", function(){ carGestureEnd(false); });
+    cm.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+  })();
 
   syncLoopBtn();
   refreshGroupChipOrder(); // 初回表示も、保存済みの重み順でプルダウンを並べる
