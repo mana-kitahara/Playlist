@@ -169,8 +169,8 @@
       }
       h1 .accent{color:var(--red)}
       .hero p.lead{margin:3px 0 0;max-width:720px;color:var(--muted);font-size:12.5px;line-height:1.5}
-      /* ボタン内蔵の統計（次へボタンの上段に小さく出す） */
-      .bb-btn-stats{display:flex;align-items:center;justify-content:center;gap:7px;font-size:11.5px;line-height:1.4;font-weight:700;color:color-mix(in srgb, var(--on-accent) 78%, transparent);flex-wrap:wrap}
+      /* ボタン内蔵の統計（次へボタンの中で矢印の横に小さく出す） */
+      .bb-btn-stats{display:flex;align-items:center;justify-content:center;gap:7px;font-size:11.5px;line-height:1.4;font-weight:700;color:color-mix(in srgb, var(--on-accent) 78%, transparent);flex-wrap:nowrap;white-space:nowrap}
       .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
       /* ヘッダー右上：ログイン状態＋設定（歯車） */
       .header-actions{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none}
@@ -548,9 +548,9 @@
       }
       .bb-btn-row{display:flex;align-items:center;gap:12px}
       .bottombar .btn{flex:1;min-height:54px;padding:10px 20px;font-size:16px;width:100%}
-      /* 次へボタン：上段に統計（小）、下段に大きな矢印だけの2段構成 */
-      .bottombar .btn.bb-nav-btn{flex-direction:column;gap:0;min-height:62px;padding:7px 20px 9px}
-      .bb-arrow{font-family:"Archivo","Noto Sans JP",sans-serif;font-size:27px;font-weight:800;line-height:1.1}
+      /* 次へボタン：統計（小）と大きな矢印を同じ高さの横並び1行に収め、全体を中央寄せ */
+      .bottombar .btn.bb-nav-btn{flex-direction:row;align-items:center;justify-content:center;gap:12px;min-height:56px;padding:10px 20px}
+      .bb-arrow{font-family:"Archivo","Noto Sans JP",sans-serif;font-size:26px;font-weight:800;line-height:1}
       @media (min-width:1024px){
         .bottombar{left:50%;right:auto;transform:translateX(-50%);width:min(1180px,100%);border-left:1px solid var(--line);border-right:1px solid var(--line);border-radius:14px 14px 0 0}
       }
@@ -2732,7 +2732,7 @@
   }
   function mix(){
     var pls = selectedPlaylists();
-    if(!pls.length){ showStatus("ミックスに含めるプレイリストがありません"); return; }
+    if(!pls.length){ return; } /* 未選択のときは案内文を出さず、そのまま進まないだけにする */
     var groups = pls.map(withSource);
     var out = [];
 
@@ -2792,7 +2792,7 @@
   function goToStep(n){
     var requestedStep = n;
     if(n === 2 && !selectedPlaylists().length){
-      showStatus(state.playlists.length ? "まずプレイリストを1つ選んでね" : "まずプレイリストを追加してね");
+      /* 未選択のときは案内文を出さず、そのまま進まないだけにする */
       var plBox = $("playlistList");
       if(plBox){
         plBox.classList.remove("nudge"); void plBox.offsetWidth; plBox.classList.add("nudge");
