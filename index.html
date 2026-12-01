@@ -169,7 +169,7 @@
       }
       h1 .accent{color:var(--red)}
       .hero p.lead{margin:3px 0 0;max-width:720px;color:var(--muted);font-size:12.5px;line-height:1.5}
-      .hero-stats{display:flex;gap:2px;margin:8px 0 0;align-items:stretch;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:3px}
+      .hero-stats{display:flex;align-items:center;justify-content:center;gap:7px;margin:6px 0 0;padding:1px 4px;font-size:12px;line-height:1.5;color:var(--muted);flex-wrap:wrap}
       /* ヘッダー右上：ログイン状態＋設定（歯車） */
       .header-actions{margin-left:auto;display:flex;align-items:center;gap:7px;flex:none}
       .header-badge{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:5px 10px;font-size:11.5px;font-weight:800;background:var(--surface);border:1px solid var(--line);color:var(--muted);white-space:nowrap;line-height:1.3}
@@ -207,9 +207,9 @@
       .tc-bar{height:5px;border-radius:3px;background:var(--chip-line);flex:1}
       .theme-name{font-size:12px;font-weight:900;line-height:1.25}
       .gate-login-btn svg path{fill:var(--red)}
-      .stat{flex:1;background:transparent;border:0;border-radius:999px;padding:5px 4px;min-width:0;min-height:32px;display:inline-flex;align-items:center;justify-content:center;gap:4px;font-size:12.5px;font-weight:800}
-      .stat b{display:inline;font-family:"Archivo",sans-serif;font-size:12.5px;font-weight:800;line-height:1.2}
-      .stat span{font-size:12.5px;font-weight:800;color:var(--muted);white-space:nowrap}
+      .hero-stats .hs-item{display:inline-flex;align-items:baseline;gap:4px;white-space:nowrap;font-weight:700}
+      .hero-stats .hs-item b{font-family:"Archivo",sans-serif;font-size:12.5px;font-weight:800;line-height:1.2;color:var(--ink-2)}
+      .hero-stats .hs-sep{color:var(--muted);opacity:.6;font-size:11px}
 
       /* 使い方（折りたたみ収納） */
       .howto{margin:20px 0 4px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);overflow:hidden}
@@ -262,7 +262,8 @@
       .card h2{font-size:17px;margin:0 0 4px;display:flex;align-items:center;gap:9px}
       .card h2 .dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex:none}
       .card .sub{margin:0 0 14px;font-size:13px;color:var(--muted)}
-      .card h2#listH,.card h2#mixH{margin-bottom:14px}
+      .card h2#listH{margin-bottom:10px}
+      .card h2#mixH{margin-bottom:14px}
       label.f{display:block;font-size:13px;font-weight:700;margin:14px 0 6px}
       label.f:first-of-type{margin-top:0}
       input[type="text"],textarea,select{
@@ -400,20 +401,21 @@
         box-shadow:0 2px 10px rgba(0,0,0,.3);white-space:nowrap;cursor:pointer;
       }
       .pl-group-btn:active{transform:scale(.96)}
-      /* フォルダのチップ行（グリッドの上・横スクロールで絞り込み） */
-      .group-bar{margin:0 0 10px}
-      .group-chips{display:flex;gap:6px;overflow-x:auto;padding:2px 1px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-      .group-chips::-webkit-scrollbar{display:none}
-      .g-chip{
-        flex:none;min-height:34px;padding:5px 13px;border-radius:999px;
-        border:1px solid var(--line);background:var(--surface-2);color:var(--ink-2);
+      /* フォルダのプルダウン（グリッドの上・1行で絞り込み） */
+      .group-bar{margin:0 0 12px}
+      .group-picker{display:flex;gap:8px;align-items:stretch}
+      .group-picker select{
+        flex:1;min-width:0;width:auto;min-height:40px;padding:8px 10px;
+        border-radius:10px;font-size:13.5px;font-weight:700;line-height:1.3;cursor:pointer;
+      }
+      .group-new-btn{
+        flex:none;min-height:40px;padding:8px 13px;border-radius:10px;
+        border:1px dashed var(--line);background:transparent;color:var(--muted);
         font-size:12.5px;font-weight:800;line-height:1.3;white-space:nowrap;cursor:pointer;
       }
-      .g-chip:active{transform:scale(.96)}
-      .g-chip.on{background:var(--red);border-color:var(--red);color:var(--on-accent)}
-      .g-chip.new{background:transparent;border-style:dashed;color:var(--muted)}
+      .group-new-btn:active{transform:scale(.96)}
       /* フォルダ選択中だけ出す管理行（左：フォルダを編集／右端：フォルダ内を全選択） */
-      .group-manage{display:flex;gap:16px;margin-top:2px;padding:0 2px;align-items:center}
+      .group-manage{display:flex;gap:16px;margin-top:8px;padding:0 2px;align-items:center}
       /* 「フォルダを編集」を押したときだけその場に展開する編集パネル（名前を変更／フォルダを削除） */
       .group-edit-panel{display:flex;gap:16px;margin-top:6px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg)}
       .g-text-btn{
@@ -428,7 +430,7 @@
       .group-form{display:flex;gap:7px;margin-top:8px}
       .group-form input{flex:1;min-width:0}
       .group-form .btn{flex:none}
-      /* 振り分けパネル（チップ行の下にインラインで開く） */
+      /* 振り分けパネル（プルダウンの下にインラインで開く） */
       .group-assign{margin-top:8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);padding:10px 12px}
       .group-assign .ga-title{font-size:13px;font-weight:800;margin:0 0 8px;overflow-wrap:anywhere}
       .group-assign .ga-opts{display:flex;flex-wrap:wrap;gap:6px}
@@ -892,9 +894,9 @@
           <button class="step-tab" type="button" data-goto-step="3" id="tabPlay">3 再生</button>
         </nav>
         <div class="hero-stats" id="heroStats" aria-label="現在の集計">
-          <div class="stat"><b id="statPlaylists">0</b><span>リスト選択中</span></div>
-          <div class="stat"><b id="statTracks">0 曲</b><span>選択中</span></div>
-          <div class="stat"><b id="statTime">0:00</b><span>合計</span></div>
+          <span class="hs-item"><b id="statTracks">0曲</b><span>選択中</span></span>
+          <span class="hs-sep" aria-hidden="true">・</span>
+          <span class="hs-item"><span>合計</span><b id="statTime">0:00</b></span>
         </div>
       </header>
 
@@ -907,7 +909,10 @@
           <section class="card" aria-labelledby="listH">
             <h2 id="listH"><span class="dot"></span>プレイリスト<span class="pl-head-actions" id="plHeadActions" hidden><button class="pl-head-btn" type="button" id="selectAllBtn">全選択</button><button class="pl-head-btn" type="button" id="deselectAllBtn">全解除</button></span></h2>
             <div class="group-bar" id="groupBar" hidden>
-              <div class="group-chips" id="groupChips" aria-label="フォルダで絞り込み"></div>
+              <div class="group-picker">
+                <select id="groupSelect" aria-label="フォルダで絞り込み"></select>
+                <button class="group-new-btn" type="button" id="groupNewBtn" data-gnew="1">＋新規</button>
+              </div>
               <div class="group-manage" id="groupManage" hidden>
                 <button class="g-text-btn" type="button" id="groupEditBtn" aria-expanded="false" aria-controls="groupEditPanel">フォルダを編集</button>
                 <button class="g-text-btn push-right" type="button" id="groupSelectAllBtn">フォルダ内を全選択</button>
@@ -1045,8 +1050,8 @@
     </div>
 
     <div class="bottombar" id="bottomBar" role="region" aria-label="次の操作" hidden>
-      <button class="btn primary" id="bbNextBtn" type="button">次へ：設定を確認 →</button>
-      <button class="btn primary" id="bbMixBtn" type="button" hidden>次へ：ミックスを作成 →</button>
+      <button class="btn primary" id="bbNextBtn" type="button">次へ →</button>
+      <button class="btn primary" id="bbMixBtn" type="button" hidden>次へ →</button>
       <a class="btn primary" id="bbPlayBtn" href="#" target="_blank" rel="noopener" hidden>▶ YouTubeで再生する</a>
     </div>
 
@@ -1081,7 +1086,7 @@
   var seekDragging = false;
   var seekTrackIdx = -1;
   var preservePlayback = null; // 曲削除などでリストを作り直すとき、再生中の曲を引き継ぐための保留情報 {track,pos,started,playing}
-  var pendingMixAutoplay = false; // 「次へ：ミックスを作成」のタップをきっかけに自動再生するための保留フラグ（プレイヤーの準備ができ次第、消費して先頭の曲から再生する）
+  var pendingMixAutoplay = false; // 「次へ」のタップをきっかけに自動再生するための保留フラグ（プレイヤーの準備ができ次第、消費して先頭の曲から再生する）
   var bgResumeWanted = false;  // アプリ切替で隠れる直前まで再生していたか（復帰時の自動再開用）
   var bgUserPaused = false;    // ロック画面などから明示的に止められたか（その場合は自動再開しない）
   var pendingPlayVideoId = null; // プレイヤーの準備ができる前に指定された再生動画（準備ができたら読み込んで再生する）
@@ -1962,7 +1967,7 @@
   }
   /* ---------- プレイリストのフォルダ分け（フォルダ方式：1つのリストは1つのフォルダだけ。端末に保存して次回も引き継ぐ） ---------- */
   var LS_GROUPS_KEY = "ytmixer_groups";
-  var groupsState = { list: [], assign: {}, weights: {} }; // list: [{id,name}] / assign: プレイリストキー → フォルダID / weights: フォルダID → 選択された回数（チップの並び順用）
+  var groupsState = { list: [], assign: {}, weights: {} }; // list: [{id,name}] / assign: プレイリストキー → フォルダID / weights: フォルダID → 選択された回数（プルダウンの並び順用）
   try{
     var savedGroups = JSON.parse(localStorage.getItem(LS_GROUPS_KEY) || "null");
     if(savedGroups && typeof savedGroups === "object"){
@@ -2002,21 +2007,21 @@
     groupsState.list.forEach(function(g){ if(g.id === id) found = g; });
     return found;
   }
-  /* ---------- フォルダの重み（よく選ばれるフォルダほどチップが前に来る・常時オン） ---------- */
+  /* ---------- フォルダの重み（よく選ばれるフォルダほどプルダウンで前に来る・常時オン） ---------- */
   function groupWeight(gid){
     var w = groupsState.weights[gid];
     return (typeof w === "number" && isFinite(w) && w > 0) ? w : 0;
   }
   // プレイリストが選択されたら、そのフォルダの重みを+1して端末に保存する。
-  // ここではチップの並びは変えない（並べ替えの反映は画面の切り替わり目だけ）
+  // ここではプルダウンの並びは変えない（並べ替えの反映は画面の切り替わり目だけ）
   function bumpFolderWeight(pl){
     var gid = playlistGroupId(pl);
     if(!gid) return;
     groupsState.weights[gid] = groupWeight(gid) + 1;
     persistGroups();
   }
-  // チップの表示順の控え（スナップショット）。操作の最中に renderGroupBar が何度呼ばれても
-  // この順のまま描くので、選択のたびにチップが動くことはない
+  // プルダウンの表示順の控え（スナップショット）。操作の最中に renderGroupBar が何度呼ばれても
+  // この順のまま描くので、選択のたびに並びが変わることはない
   var groupChipOrder = null;
   function currentChipOrder(){
     var ids = [], seen = {};
@@ -2048,17 +2053,20 @@
     bar.hidden = !(state.playlists.length > 0 || groupsState.list.length > 0);
     if(bar.hidden) return;
     if(activeGroupFilter !== "all" && activeGroupFilter !== "none" && !currentFilterGroup()) activeGroupFilter = "all";
-    var html = '<button class="g-chip' + (activeGroupFilter === "all" ? " on" : "") + '" type="button" data-gfilter="all">すべて</button>';
-    html += '<button class="g-chip' + (activeGroupFilter === "none" ? " on" : "") + '" type="button" data-gfilter="none">未分類</button>';
+    var html = '<option value="all">すべて</option>';
+    html += '<option value="none">未分類</option>';
     // 「すべて」「未分類」は先頭に固定し、その後ろは控えてある表示順（重み順）で並べる
     currentChipOrder().forEach(function(gid){
       var g = groupById(gid);
       if(!g) return;
-      html += '<button class="g-chip' + (activeGroupFilter === g.id ? " on" : "") + '" type="button" data-gfilter="' + esc(g.id) + '">' + esc(g.name) + '</button>';
+      html += '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>';
     });
-    html += '<button class="g-chip new" type="button" data-gnew="1">＋新規</button>';
-    var chipsEl = $("groupChips");
-    if(chipsEl) chipsEl.innerHTML = html;
+    var selEl = $("groupSelect");
+    if(selEl){
+      if(selEl.innerHTML !== html) selEl.innerHTML = html;
+      if(selEl.value !== activeGroupFilter) selEl.value = activeGroupFilter;
+      if(selEl.value !== activeGroupFilter){ activeGroupFilter = "all"; selEl.value = "all"; }
+    }
     // フォルダを選んでいる間だけ、その下に管理行を出す（左：フォルダを編集／右端：フォルダ内を全選択。名前変更フォーム表示中は隠す）
     var manage = $("groupManage");
     if(manage){
@@ -2104,7 +2112,7 @@
     renderGroupBar();
     renderPlaylists();
   }
-  /* ---------- 振り分けパネル（チップ行の下にインラインで開く。ポップアップは使わない） ---------- */
+  /* ---------- 振り分けパネル（プルダウンの下にインラインで開く。ポップアップは使わない） ---------- */
   function openAssignPanel(pl){
     assignTargetId = pl.id;
     var panel = $("groupAssignPanel");
@@ -2158,16 +2166,15 @@
   (function bindGroupBar(){
     var bar = $("groupBar");
     if(!bar) return;
+    var groupSel = $("groupSelect");
+    if(groupSel) groupSel.addEventListener("change", function(){
+      activeGroupFilter = groupSel.value || "all";
+      closeAssignPanel();
+      closeGroupForms();
+      renderGroupBar();
+      renderPlaylists();
+    });
     bar.addEventListener("click", function(e){
-      var chip = e.target.closest ? e.target.closest("[data-gfilter]") : null;
-      if(chip){
-        activeGroupFilter = chip.getAttribute("data-gfilter");
-        closeAssignPanel();
-        closeGroupForms();
-        renderGroupBar();
-        renderPlaylists();
-        return;
-      }
       if(e.target.closest && e.target.closest("[data-gnew]")){
         closeAssignPanel();
         folderEditOpen = false;
@@ -2653,8 +2660,7 @@
     var tracks = sel.reduce(function(a,p){return a+p.tracks.length;},0);
     var sec = sel.reduce(function(a,p){return a+plTotals(p).sec;},0);
     var unknown = sel.reduce(function(a,p){return a+plTotals(p).unknown;},0);
-    $("statPlaylists").textContent = state.playlists.filter(function(p){ return p.included; }).length;
-    $("statTracks").textContent = tracks + " 曲";
+    var stTracks = $("statTracks"); if(stTracks) stTracks.textContent = tracks + "曲";
     // 合計は「長さが分かる曲だけ」の合計。不明な曲があるときはその旨が分かる表記にする
     $("statTime").textContent = unknown > 0 ? fmt(sec) + "（判明分）" : fmt(sec);
     var stEl = $("statTime");
@@ -2675,12 +2681,12 @@
       return;
     }
     if(currentStep === 1){
-      if(nextBtn){ nextBtn.hidden = false; nextBtn.textContent = "次へ：設定を確認 →"; }
+      if(nextBtn){ nextBtn.hidden = false; nextBtn.textContent = "次へ →"; }
       if(mixBtn) mixBtn.hidden = true;
       if(playBtn) playBtn.hidden = true;
     } else if(currentStep === 2){
       if(nextBtn) nextBtn.hidden = true;
-      if(mixBtn){ mixBtn.hidden = false; mixBtn.textContent = "次へ：ミックスを作成 →"; }
+      if(mixBtn){ mixBtn.hidden = false; mixBtn.textContent = "次へ →"; }
       if(playBtn) playBtn.hidden = true;
     }
   }
@@ -2754,7 +2760,7 @@
     if(state.dedupe) out = dedupeTracks(out);
     state.lastDedupeRemoved = state.dedupe ? (beforeDedupe - out.length) : 0;
     state.result = out;
-    refreshGroupChipOrder(); // ミックス作成後も並べ替えの反映タイミング（チップの見た目は「選ぶ」画面に戻ったときに変わる）
+    refreshGroupChipOrder(); // ミックス作成後も並べ替えの反映タイミング（プルダウンの並びは「選ぶ」画面に戻ったときに変わる）
     pendingMixAutoplay = true; // このボタンのタップをきっかけに、再生画面へ移ったら先頭の曲から自動で流す
     renderResult();
     var tfNew = $("tracklistFold"); if(tfNew) tfNew.open = false; // 曲一覧は最初は収納状態
@@ -2786,8 +2792,8 @@
     $("viewSelect").hidden = n !== 1;
     $("viewMix").hidden = n !== 2;
     $("viewPlay").hidden = n !== 3;
-    // フォルダチップの重み順への並べ替えは、「選ぶ」画面を表示するこのタイミングでだけ反映する
-    // （選択操作の最中にチップが動かないようにするため）
+    // フォルダの重み順への並べ替えは、「選ぶ」画面を表示するこのタイミングでだけ反映する
+    // （選択操作の最中に並びが変わらないようにするため）
     if(n === 1){ refreshGroupChipOrder(); renderGroupBar(); }
     document.body.classList.toggle("on-play", n === 3);
     var hs = $("heroStats"); if(hs) hs.hidden = (n === 3);
@@ -3799,7 +3805,7 @@
   });
 
   syncLoopBtn();
-  refreshGroupChipOrder(); // 初回表示も、保存済みの重み順でチップを並べる
+  refreshGroupChipOrder(); // 初回表示も、保存済みの重み順でプルダウンを並べる
   renderPlaylists();
   renderHiddenList();
   renderResult();
