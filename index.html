@@ -659,7 +659,9 @@
          上限は「画面の高さ − 再生画面の他の要素（ヘッダー・ステップ・曲名・シークバー・操作ボタン・曲数表示・曲一覧の見出し等）の合計」
          を目安にした dvh 基準で、再生画面全体が1画面に収まりスクロールが発生しない範囲に収める。
          画面が低いときは下限（190px）までで止め、それ以上は小さくしない */
-      .artwork-wrap{position:relative;width:100%;margin:0 auto;aspect-ratio:16/9;height:clamp(190px, calc(100vh - 590px), 470px);height:clamp(190px, calc(100dvh - 590px), 470px);border-radius:16px;overflow:hidden;background:var(--surface)}
+      /* 高さは dvh ではなく vh 基準にする：歌詞を開いて画面をスクロールしても
+         モバイルブラウザのアドレスバーの出入りで高さが変わらず、アートワークの大きさが安定する */
+      .artwork-wrap{position:relative;width:100%;margin:0 auto;aspect-ratio:16/9;height:clamp(190px, calc(100vh - 590px), 470px);border-radius:16px;overflow:hidden;background:var(--surface)}
       .artwork-ph{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:56px;color:var(--muted)}
       .artwork-img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
       /* アートワーク全面を描くキャンバス：黒地の上に、円周から外向きに伸びる細い棒（バー）の中だけジャケット画像を映し出す */
@@ -853,18 +855,28 @@
       .lyrics-enter-btn[aria-expanded="true"]{border-color:var(--red);color:var(--red)}
       /* 歌詞エリア：高さ上限付きの内部スクロールにして、再生画面の1画面構成を崩さない */
       .lyrics-panel{
-        position:relative;width:96%;margin:12px auto 0;padding:14px 16px;
+        position:relative;width:96%;margin:12px auto 0;padding:46px 16px 14px;
         border:1px solid var(--line);border-radius:12px;background:var(--bg);
         max-height:min(320px,38dvh);overflow-y:auto;overscroll-behavior:contain;
       }
       /* 歌詞の行：少し大きめ・濃いめの文字と広めの行間で読みやすくする。同期歌詞の行はタップでその時刻へシークできる */
       .lyrics-line{font-size:17px;line-height:1.95;color:var(--ink-2);overflow-wrap:anywhere;padding:3px 10px 3px 12px;border-radius:8px}
       .lyrics-line[data-li]{cursor:pointer}
-      /* 現在行：太字だけでなくテーマ色＋背景ハイライト＋左端のマーカーで明示する */
+      /* 現在行：太字だけでなくテーマ色の文字＋背景ハイライトで明示する（左端のマーカーは付けない） */
       .lyrics-line.active{
         color:var(--red);font-weight:900;background:var(--red-soft);
-        box-shadow:inset 4px 0 0 var(--red);
       }
+      /* 歌詞エリア右上の閉じるボタン（✕）：歌詞表示中は「歌詞」ボタンの代わりにこれで閉じる */
+      .lyrics-close-btn{
+        position:absolute;top:8px;right:8px;z-index:4;
+        width:38px;height:38px;min-width:38px;min-height:38px;border-radius:50%;
+        border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+        font-size:17px;font-weight:700;line-height:1;cursor:pointer;padding:0;
+        display:flex;align-items:center;justify-content:center;
+        box-shadow:0 2px 8px rgba(0,0,0,.22);
+      }
+      .lyrics-close-btn:active{transform:scale(.93);background:var(--red);color:var(--on-accent);border-color:var(--red)}
+      .car-lyrics-panel .lyrics-close-btn{top:10px;right:10px;width:50px;height:50px;min-width:50px;min-height:50px;font-size:22px}
       .lyrics-msg{font-size:14.5px;color:var(--muted);line-height:1.7;text-align:center;padding:10px 0;margin:0}
       /* 見つからなかったときの「もう一度探す」ボタン */
       .lyrics-retry-btn{
@@ -886,7 +898,7 @@
          最低でも4〜5行は同時に見える高さを確保し、文字は通常画面より大きく・濃くする */
       .car-lyrics-panel{
         position:relative;flex:1 1 auto;min-height:min(252px,36dvh);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
-        border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:14px 18px;
+        border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:58px 18px 14px;
       }
       .car-lyrics-panel .lyrics-line{font-size:24px;line-height:1.9;color:var(--ink-2);padding:5px 12px 5px 14px}
       .car-lyrics-panel .lyrics-msg{font-size:18px}
@@ -1187,6 +1199,7 @@
               歌詞
             </button>
             <div class="lyrics-panel" id="lyricsPanel" hidden>
+              <button class="lyrics-close-btn" id="lyricsCloseBtn" type="button" aria-label="歌詞を閉じる">✕</button>
               <div id="lyricsBody"><p class="lyrics-msg">歌詞はまだ読み込んでいません</p></div>
               <button class="lyrics-back-btn" id="lyricsBackBtn" type="button" hidden>現在位置に戻る</button>
             </div>
@@ -1230,6 +1243,7 @@
         <div class="car-times"><span id="carTimeCur">0:00</span><span id="carTimeDur">0:00</span></div>
       </div>
       <div class="car-lyrics-panel" id="carLyricsPanel" hidden>
+        <button class="lyrics-close-btn" id="carLyricsCloseBtn" type="button" aria-label="歌詞を閉じる">✕</button>
         <div id="carLyricsBody"><p class="lyrics-msg">歌詞はまだ読み込んでいません</p></div>
         <button class="lyrics-back-btn" id="carLyricsBackBtn" type="button" hidden>現在位置に戻る</button>
       </div>
@@ -2005,6 +2019,10 @@
   }
   function specDraw(){
     var cv = specCanvas(); if(!cv) return;
+    /* 描く前に必ずキャンバスの内部解像度を表示サイズへ合わせ直す。
+       歌詞の開閉や車モードのレイアウト変化で表示サイズだけ変わると、
+       古い解像度の絵が引き伸ばされてスペクトラムが歪むため */
+    specResize();
     var w = cv.clientWidth, h = cv.clientHeight;
     if(!w || !h || !cv.width) return;
     var ctx = cv.getContext("2d");
@@ -2019,7 +2037,7 @@
        貼って凍結させる。棒の長さを計算し直すと細い輪になってしまうので、ここで描き終える。
        テーマが変わっていたら土台色が合わないので、そのときだけ通常の描画に任せる
        （棒の値は止まった瞬間のまま変わっていないので、同じ長さの輪になる） */
-    if(!spec.running && spec.frozenActive && spec.hasFrozen && spec.frozen && spec.frozenTheme === specThemeKey()){
+    if(!spec.running && spec.frozenActive && spec.hasFrozen && spec.frozen && spec.frozenTheme === specThemeKey() && spec.frozen.width === cv.width && spec.frozen.height === cv.height){
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.drawImage(spec.frozen, 0, 0, cv.width, cv.height);
       return;
@@ -2149,6 +2167,30 @@
     specResize();
     if(!spec.running) specDraw();
   });
+  /* アートワークの表示サイズが変わったら、その都度キャンバスの内部解像度を
+     表示サイズへ合わせ直す（歌詞の開閉・車モード切替・DOM移動など、ウィンドウの
+     リサイズを伴わないレイアウト変化でも絵が伸びたり潰れたりしないように） */
+  function specResyncAfterLayout(){
+    requestAnimationFrame(function(){
+      requestAnimationFrame(function(){
+        specResize();
+        if(!spec.running) specDraw();
+      });
+    });
+  }
+  if(typeof ResizeObserver !== "undefined"){
+    var specSizeObserver = new ResizeObserver(function(){
+      var cv = specCanvas();
+      if(!cv || !cv.clientWidth || !cv.clientHeight) return;
+      var dpr = Math.min(2, window.devicePixelRatio || 1);
+      if(cv.width !== Math.round(cv.clientWidth * dpr) || cv.height !== Math.round(cv.clientHeight * dpr)){
+        specResize();
+        if(!spec.running) specDraw();
+      }
+    });
+    var specWrapEl = document.querySelector(".artwork-wrap");
+    if(specWrapEl) specSizeObserver.observe(specWrapEl);
+  }
   var artImgForSpec = $("nowArtwork");
   if(artImgForSpec){
     artImgForSpec.addEventListener("load", function(){
@@ -4135,7 +4177,7 @@
      通常の再生画面と車モードの両方に歌詞ボタンを置き、押すとその場に歌詞エリアが開く。
      取得は曲名・アーティスト名で LRCLIB を検索し、YouTube の曲名に付く【】・［］や MV 等の
      表記は検索前に取り除く。同期歌詞（LRC）があれば再生位置に合わせて現在行を
-     テーマ色＋背景＋マーカーで目立たせ、現在行がエリアの中央付近に保たれるよう自動スクロールする。
+     テーマ色＋背景ハイライトで目立たせ、現在行がエリアの中央付近に保たれるよう自動スクロールする。
      手でスクロールすると自動スクロールは止まり、「現在位置に戻る」ボタンで現在行へ戻れる。
      同期歌詞の行をタップするとその行の時刻へシークする。見つからなければエリア内に
      その旨と「もう一度探す」ボタンを出す（ポップアップは使わない）。
@@ -4347,21 +4389,31 @@
     if(lyricsState.videoId !== t.videoId) refreshLyricsForTrack();
     if(lyricsState.status === "idle") loadLyricsFor(t.videoId, t);
   }
+  /* 歌詞の開閉：開いている間は「歌詞」ボタン自体を消し、閉じる操作は
+     歌詞エリア右上の✕ボタンだけにする（通常画面・車モード共通の作法） */
   var lyricsBtn = $("lyricsBtn");
-  if(lyricsBtn) lyricsBtn.addEventListener("click", function(){
-    lyricsOpen = !lyricsOpen;
+  function setLyricsOpen(open){
+    lyricsOpen = !!open;
     var p = $("lyricsPanel"); if(p) p.hidden = !lyricsOpen;
-    lyricsBtn.setAttribute("aria-expanded", String(lyricsOpen));
+    if(lyricsBtn){ lyricsBtn.hidden = lyricsOpen; lyricsBtn.setAttribute("aria-expanded", String(lyricsOpen)); }
     if(lyricsOpen){ setLyricsFollow(true); ensureLyrics(); setTimeout(scrollLyricsToActive, 60); }
-  });
+    specResyncAfterLayout(); // 開閉でレイアウトが変わってもアートワークが歪まないよう解像度を合わせ直す
+  }
+  if(lyricsBtn) lyricsBtn.addEventListener("click", function(){ setLyricsOpen(!lyricsOpen); });
+  var lyricsCloseBtn = $("lyricsCloseBtn");
+  if(lyricsCloseBtn) lyricsCloseBtn.addEventListener("click", function(){ setLyricsOpen(false); });
   var carLyricsBtnEl = $("carLyricsBtn");
-  if(carLyricsBtnEl) carLyricsBtnEl.addEventListener("click", function(){
-    carLyricsOpen = !carLyricsOpen;
+  function setCarLyricsOpen(open){
+    carLyricsOpen = !!open;
     var p = $("carLyricsPanel"); if(p) p.hidden = !carLyricsOpen;
     var cm = $("carMode"); if(cm) cm.classList.toggle("lyrics-open", carLyricsOpen); // 歌詞エリアに高さを回すレイアウトへ
-    carLyricsBtnEl.setAttribute("aria-expanded", String(carLyricsOpen));
+    if(carLyricsBtnEl){ carLyricsBtnEl.hidden = carLyricsOpen; carLyricsBtnEl.setAttribute("aria-expanded", String(carLyricsOpen)); }
     if(carLyricsOpen){ setLyricsFollow(true); ensureLyrics(); setTimeout(scrollLyricsToActive, 60); }
-  });
+    specResyncAfterLayout(); // 車モード側はアートワークの高さが変わるので、特に合わせ直しが必要
+  }
+  if(carLyricsBtnEl) carLyricsBtnEl.addEventListener("click", function(){ setCarLyricsOpen(!carLyricsOpen); });
+  var carLyricsCloseBtn = $("carLyricsCloseBtn");
+  if(carLyricsCloseBtn) carLyricsCloseBtn.addEventListener("click", function(){ setCarLyricsOpen(false); });
   /* 手動スクロールの検出：ホイール／タッチ／スクロールバーのドラッグで自動追随を止め、「現在位置に戻る」を出す。
      プログラム側のスクロール（記録した位置・直後のイベント）は手動とみなさない */
   ["lyricsPanel", "carLyricsPanel"].forEach(function(id){
