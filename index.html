@@ -804,20 +804,22 @@
         padding:calc(22px + env(safe-area-inset-top)) 24px calc(26px + env(safe-area-inset-bottom));
         touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none;
       }
-      /* 車モードを閉じる✕：上部の帯は廃止し、アートワーク領域の左上に重ねて置く。
+      /* 車モードを閉じる✕：上部の帯は廃止し、アートワーク領域の右上に重ねて置く。
+         円の背景・枠・影は付けず、アートワークの背景に同化させて✕の字だけが見える形にする
+         （タップ範囲は車内でも押しやすいよう60pxのまま確保する）。
          ボタンはアートワークの中にあり車モード中だけ表示される（通常画面では出ない） */
       .car-exit{
-        position:absolute;top:12px;left:12px;z-index:7;
+        position:absolute;top:12px;right:12px;left:auto;z-index:7;
         width:60px;height:60px;min-width:60px;min-height:60px;border-radius:50%;
-        border:2px solid var(--line);
-        background:color-mix(in srgb, var(--surface-2) 88%, transparent);color:var(--ink);
+        border:0;
+        background:transparent;color:var(--ink);
         font-size:29px;font-weight:700;line-height:1;cursor:pointer;
         display:none;align-items:center;justify-content:center;padding:0;
-        box-shadow:0 4px 14px rgba(0,0,0,.32);
+        box-shadow:none;
       }
       body.car-on .car-exit{display:flex}
-      .car-exit:active{transform:scale(.94);background:var(--red);color:var(--on-accent);border-color:var(--red)}
-      .car-art-slot{width:100%}
+      .car-exit:active{transform:scale(.94);background:transparent;color:var(--red);border-color:transparent}
+      .car-art-slot{width:100%;margin-top:8px}
       .car-art-slot .artwork-wrap{height:clamp(170px,32dvh,400px)}
       .car-info{transition:transform .18s ease;will-change:transform}
       .car-title{
@@ -826,9 +828,11 @@
       }
       .car-artist{
         font-size:clamp(22px,6.2vw,36px);font-weight:700;line-height:1.35;color:var(--ink-2);
-        margin-top:10px;overflow-wrap:anywhere;
+        margin-top:4px;overflow-wrap:anywhere;
         display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;
       }
+      /* アーティスト名とシークバーの間は少しだけ詰める（要素間の gap から少し引く） */
+      .car-seek{margin-top:-8px}
       .car-progress{height:16px;border-radius:999px;background:var(--seek-rest-fill);overflow:hidden}
       .car-progress-fill{height:100%;width:0%;background:var(--red);border-radius:999px}
       .car-times{display:flex;justify-content:space-between;font-family:"Archivo",sans-serif;font-size:22px;font-weight:700;color:var(--ink-2);margin-top:10px;line-height:1.3}
@@ -918,6 +922,12 @@
       /* 歌詞エリアを1行分（約56px）狭めた分は、要素間の gap を 14px→25px に広げて
          車モード全体の余白（ゆとり）に回す（5か所の間隔で合計約55px） */
       .car-mode.lyrics-open{gap:25px}
+      /* 歌詞表示中は、アートワークと歌詞エリアを少し下へ寄せ、操作ボタン列は少し上へ寄せる。
+         アートワーク側は上マージン、歌詞側は上マージンで下げ、ボタン列は下マージンで
+         画面下端から少し浮かせる（margin-top:auto の余白がその分縮むので全体は崩れない） */
+      .car-mode.lyrics-open .car-art-slot{margin-top:18px}
+      .car-mode.lyrics-open .car-lyrics-panel{margin-top:8px}
+      .car-mode.lyrics-open .car-controls{margin-bottom:22px}
       .car-mode.lyrics-open .car-art-slot .artwork-wrap{height:clamp(100px, calc(100dvh - 690px), 320px)}
       .car-mode.lyrics-open .car-title{font-size:clamp(24px,6.5vw,38px);-webkit-line-clamp:1}
       .car-mode.lyrics-open .car-artist{font-size:clamp(17px,4.8vw,26px)}
