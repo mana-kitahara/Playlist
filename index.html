@@ -761,6 +761,28 @@
       }
       .car-enter-btn svg{width:27px;height:27px;display:block;fill:var(--red);flex:none}
       .car-enter-btn:active{transform:scale(.98)}
+      /* 車モードへの入口：アートワークの右上に重ねる🚗だけのボタン（車モード中はアートワークごと移動するが隠す） */
+      .car-art-btn{
+        position:absolute;top:10px;right:10px;z-index:6;
+        width:54px;height:54px;min-width:54px;min-height:54px;border-radius:50%;
+        border:1.5px solid rgba(255,255,255,.92);background:rgba(18,18,18,.68);color:#fff;
+        font-size:27px;line-height:1;cursor:pointer;padding:0;
+        display:flex;align-items:center;justify-content:center;
+        box-shadow:0 3px 10px rgba(0,0,0,.35);
+      }
+      .car-art-btn:active{transform:scale(.94)}
+      body.car-on .car-art-btn{display:none}
+      /* 車モードのループボタン（通常画面と同じ3段階切替・「1」の印も同じ見た目） */
+      .car-loop-btn{position:relative}
+      .car-loop-btn[data-loop="all"],.car-loop-btn[data-loop="one"]{color:var(--red);border-color:var(--red)}
+      .car-loop-btn .loop-badge{
+        position:absolute;top:6px;right:6px;min-width:22px;height:22px;border-radius:999px;
+        background:var(--red);color:var(--on-accent);font-size:13px;font-weight:900;line-height:22px;text-align:center;
+        padding:0 4px;display:none;pointer-events:none;
+      }
+      .car-loop-btn[data-loop="one"] .loop-badge{display:block}
+      /* 車モードの操作列で再生ボタンを中央に保つための空き（ループボタンと同幅） */
+      .car-controls-spacer{width:88px;height:88px;min-width:88px;flex:none}
       /* 車モード本体：全画面を覆う専用レイアウト。文字とボタンを特大にし、高コントラストにする */
       body.car-on{overflow:hidden}
       .car-mode{
@@ -1097,6 +1119,7 @@
               <span class="artwork-ph" id="artworkPh" aria-hidden="true">♪</span>
               <img class="artwork-img" id="nowArtwork" alt="" hidden>
               <canvas class="artwork-fx" id="artworkFx" aria-hidden="true"></canvas>
+              <button class="car-art-btn" id="carEnterBtn" type="button" aria-label="車モードに切り替える">🚗</button>
             </div>
             <div class="player-frame-wrap" aria-hidden="true">
               <div id="ytPlayer"></div>
@@ -1121,21 +1144,12 @@
                 <span class="loop-badge" aria-hidden="true">1</span>
               </button></div>
             </div>
-            <button class="car-enter-btn" id="carEnterBtn" type="button" aria-label="車モードに切り替える">
-              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01L3 12v8c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-1h12v1c0 .55.45 1 1 1h1c.55 0 1-.45 1-1v-8l-2.08-5.99zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.5-4.5h11L19 11H5z"/></svg>
-              車モード
-            </button>
             <button class="car-enter-btn lyrics-enter-btn" id="lyricsBtn" type="button" aria-expanded="false" aria-controls="lyricsPanel">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
               歌詞
             </button>
             <div class="lyrics-panel" id="lyricsPanel" hidden>
               <div id="lyricsBody"><p class="lyrics-msg">歌詞はまだ読み込んでいません</p></div>
-            </div>
-            <div class="now-playing-pos" id="nowPlayingPos">1曲目 / 全0曲</div>
-            <div class="play-summary" id="playHero" hidden>
-              <b class="play-total" id="playTotalTime">合計 0:00</b><br>
-              <span class="play-sub" id="playTotalSub"></span>
             </div>
             <p class="player-note" id="playerNote" hidden></p>
           </div>
@@ -1180,9 +1194,12 @@
         <div id="carLyricsBody"><p class="lyrics-msg">歌詞はまだ読み込んでいません</p></div>
       </div>
       <div class="car-controls">
-        <button class="car-btn" id="carPrevBtn" type="button" aria-label="前の曲へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5h2.2v14H6zM19 5v14L9.5 12z"/></svg></button>
+        <span class="car-controls-spacer" aria-hidden="true"></span>
         <button class="car-btn main" id="carPlayBtn" type="button" aria-label="再生／一時停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
-        <button class="car-btn" id="carNextBtn" type="button" aria-label="次の曲へ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.8 5H18v14h-2.2zM5 5v14l9.5-7z"/></svg></button>
+        <button class="car-btn car-loop-btn" id="carLoopBtn" type="button" data-loop="off" aria-label="ループ再生：オフ（押すとプレイリスト全体のループ）" title="ループ再生">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
+          <span class="loop-badge" aria-hidden="true">1</span>
+        </button>
       </div>
       <button class="car-lyrics-btn" id="carLyricsBtn" type="button" aria-expanded="false" aria-controls="carLyricsPanel">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/></svg>
@@ -1718,14 +1735,17 @@
     if(playerStarted || (ytPlayer && ytPlayerReady)) loadCurrentVideo(true); else updatePlayerUI();
   }
   function syncLoopBtn(){
-    var b = $("playerLoopBtn");
-    if(!b) return;
     var modeName = playerLoopMode === 1 ? "all" : (playerLoopMode === 2 ? "one" : "off");
-    b.setAttribute("data-loop", modeName);
-    b.setAttribute("aria-label",
+    var label =
       playerLoopMode === 1 ? "ループ再生：プレイリスト全体（押すとこの曲だけリピート）" :
       playerLoopMode === 2 ? "ループ再生：この曲だけリピート（押すと解除）" :
-      "ループ再生：オフ（押すとプレイリスト全体のループ）");
+      "ループ再生：オフ（押すとプレイリスト全体のループ）";
+    /* 通常画面と車モードのループボタンは同じ状態を共有する */
+    [$("playerLoopBtn"), $("carLoopBtn")].forEach(function(b){
+      if(!b) return;
+      b.setAttribute("data-loop", modeName);
+      b.setAttribute("aria-label", label);
+    });
   }
   /* 自動再生のはずが止まったままのとき、時間を置いて何度か再生を押し直す（曲送りの取りこぼし対策）。
      それでも「キュー済み／未開始」のままなら一度だけ読み込み直し、次は次の曲へ進む */
@@ -1795,14 +1815,13 @@
   function updatePlayerUI(){
     syncKeepAlive();
     syncWakeLock();
-    var posEl = $("nowPlayingPos"), titleEl = $("nowPlayingTitle"), artistEl = $("nowPlayingArtist"), playBtn = $("playerPlayBtn");
+    var titleEl = $("nowPlayingTitle"), artistEl = $("nowPlayingArtist"), playBtn = $("playerPlayBtn");
     var idx = currentResultIdx();
     var artEl = $("nowArtwork"), artPh = $("artworkPh"), seekEl0 = $("seekBar");
     if(idx < 0){
       prevPlayerIdx = -1;
       updateMediaSession();
       syncSpectrum();
-      if(posEl) posEl.textContent = "再生できる曲がありません";
       setNowPlayingTitle("—");
       if(artistEl) artistEl.textContent = "";
       if(artEl){ artEl.hidden = true; artEl.removeAttribute("src"); }
@@ -1817,7 +1836,6 @@
       return;
     }
     var t = state.result[idx];
-    if(posEl) posEl.textContent = (playerPos + 1) + "曲目 / 全" + playerQueue.length + "曲";
     setNowPlayingTitle(t.title || "");
     if(artistEl) artistEl.textContent = t.artist || "";
     // アートワーク：再生中の曲のサムネイルを大きく表示
@@ -3008,18 +3026,8 @@
   /* ---------- rendering: result ---------- */
   function resultSec(){ return state.result.reduce(function(a,t){return a+trackSec(t);},0); }
   function resultUnknown(){ return state.result.reduce(function(a,t){return a+(trackUnknown(t)?1:0);},0); }
-  // まとめ表示は1か所に統一：合計は「分かる曲だけ」の合計として1行で出す
-  function updatePlaySummary(){
-    var totalEl = $("playTotalTime"), subEl = $("playTotalSub");
-    if(!totalEl || !state.result.length) return;
-    var sec = resultSec(), unknown = resultUnknown();
-    totalEl.textContent = "合計 " + fmt(sec) + (unknown > 0 ? "（判明分）" : "");
-    if(subEl){
-      var parts = [];
-      if(unknown > 0) parts.push(unknown + "曲は長さ不明");
-      subEl.textContent = parts.join(" ・ ");
-    }
-  }
+  // 再生画面の「合計」表示は廃止したため、ここでは何もしない（呼び出し側はそのまま残す）
+  function updatePlaySummary(){}
   // 再生中にプレイヤーから実測の長さが取れたら、その曲と合計へ反映する。
   // 実測値は端末に保存し、元のプレイリスト側の同じ曲にも反映するので、
   // 「選ぶ」画面・下部ボタンの合計と再生画面の合計が食い違わない
@@ -3069,7 +3077,6 @@
       if(preservePlayback){ preservePlayback = null; if(ytPlayer && ytPlayerReady){ try{ ytPlayer.stopVideo(); }catch(e){} } }
       var npb0 = $("noPlayBox"); if(npb0) npb0.hidden = true;
       var ps0 = $("playerSection"); if(ps0) ps0.hidden = true;
-      $("playHero").hidden = true;
       $("moreActions").hidden = true;
       var oy0 = $("openYtBtn"); if(oy0) oy0.hidden = true;
       $("bbPlayBtn").hidden = true;
@@ -3079,7 +3086,6 @@
       updateBottomBar();
       return;
     }
-    $("playHero").hidden = false;
     $("moreActions").hidden = false;
     updatePlaySummary();
 
@@ -3138,7 +3144,6 @@
       state.resultPlayable = true;
       var npb1 = $("noPlayBox"); if(npb1) npb1.hidden = true;
       var rs1 = $("resultSub"); if(rs1){ rs1.textContent = ""; rs1.hidden = true; }
-      $("playHero").hidden = false;
       var ps = $("playerSection"); if(ps) ps.hidden = false;
       var skipped = state.result.length - ids.length;
       var noteEl = $("playerNote");
@@ -3172,7 +3177,6 @@
     } else {
       state.resultPlayable = false;
       pendingMixAutoplay = false; // 再生できる曲がない場合は自動再生せず、従来どおり「再生できません」の案内を出す
-      $("playHero").hidden = true;
       var ps2 = $("playerSection"); if(ps2) ps2.hidden = true;
       var npb2 = $("noPlayBox"); if(npb2) npb2.hidden = false;
       var rs2 = $("resultSub"); if(rs2){ rs2.hidden = false; rs2.textContent = "曲にURLが含まれていないため、サイト内では再生できません。"; }
@@ -4304,9 +4308,7 @@
       pb.disabled = !t;
       pb.setAttribute("aria-label", playerIsPlaying ? "一時停止" : "再生");
     }
-    var pv = $("carPrevBtn"), nx = $("carNextBtn");
-    if(pv) pv.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos <= 0;
-    if(nx) nx.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos >= playerQueue.length - 1;
+    syncLoopBtn();
     syncCarProgress();
   }
   setInterval(function(){ if(carModeOpen) syncCarProgress(); }, 500);
@@ -4373,10 +4375,15 @@
     var b = $("playerPlayBtn");
     if(b && !b.disabled) b.click();
   });
-  var carPrevBtn = $("carPrevBtn");
-  if(carPrevBtn) carPrevBtn.addEventListener("click", function(){ goPrevTrack(); });
-  var carNextBtn = $("carNextBtn");
-  if(carNextBtn) carNextBtn.addEventListener("click", function(){ goNextTrack(); });
+  var carLoopBtn = $("carLoopBtn");
+  if(carLoopBtn) carLoopBtn.addEventListener("click", function(){
+    /* 車モードのループも通常画面と同じ3段階切替（全体ループ→1曲リピート→解除）。曲移動はスワイプで行う */
+    playerLoopMode = (playerLoopMode + 1) % 3;
+    syncLoopBtn();
+    var pb2 = $("playerPrevBtn"), nb2 = $("playerNextBtn");
+    if(pb2) pb2.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos <= 0;
+    if(nb2) nb2.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos >= playerQueue.length - 1;
+  });
 
   /* ジェスチャ：縦の動きが大きければ曲変更、横の動きが大きければシーク。
      方向は指を動かし始めた時点で決め、その後は変えない。
