@@ -630,6 +630,9 @@
       .manual-add[open ]>summary .chev{transform:rotate(180deg)}
       .manual-add .ma-body{padding:0 18px 18px}
       .manual-add .ma-body .sub{margin:0 0 14px;font-size:13px;color:var(--muted)}
+      /* 手動追加の書き方：1形式だけを目立たせて示す例のボックス */
+      .ma-example{background:var(--red-soft);border-radius:var(--radius-sm);padding:10px 13px;font-size:13px;line-height:1.65;margin:0 0 10px}
+      .ma-example code{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:1px 7px;font-size:12.5px;font-weight:700}
       .btn.danger{background:var(--red);border-color:var(--red);color:var(--on-accent)}
       /* 無効化されたスイッチ行 */
       .switch-row.is-disabled .txt{opacity:.55}
@@ -951,8 +954,9 @@
             <input type="text" id="plName" placeholder="例：米津玄師だけ / 夜ドライブ / 上げたいとき" autocomplete="off" />
 
             <label class="f" for="plTracks">曲リスト</label>
-            <textarea id="plTracks" placeholder="Lemon - 米津玄師 (4:16)&#10;https://music.youtube.com/watch?v=xxxxxxxxxxx&#10;曲名 | アーティスト | https://youtu.be/xxxxxxxxxxx"></textarea>
-            <p class="hint">書式：<code>曲名 - アーティスト (再生時間)</code>／<code>曲名 | アーティスト | URL</code>／URLだけでもOK。再生時間は省略可（未入力の曲は「長さ不明」として扱い、合計時間には含めません）。プレイリストのURL（<code>youtube.com/playlist?list=…</code>）を貼ると、ログイン中ならそのリストごと追加されます。</p>
+            <p class="ma-example">書き方はこれだけ：<code>曲名 - アーティスト名 (再生時間)</code>　例）<code>Lemon - 米津玄師 (4:16)</code></p>
+            <textarea id="plTracks" placeholder="Lemon - 米津玄師 (4:16)&#10;https://music.youtube.com/watch?v=xxxxxxxxxxx"></textarea>
+            <p class="hint">再生時間は省略できます（分からない曲は「長さ不明」になり、合計時間には入りません）。URLだけの行でもOKで、曲名は自動で取得します。プレイリストのURL（<code>youtube.com/playlist?list=…</code>）を貼ると、ログイン中ならそのリストごと追加されます。</p>
 
             <div class="btn-row">
               <button class="btn primary" id="addPlaylistBtn" type="button">＋ このリストを追加</button>
@@ -1706,7 +1710,8 @@
       seekTrackIdx = idx;
       var seekEl1 = $("seekBar"), sc1 = $("seekCur"), sd1 = $("seekDur");
       var durInit = trackUnknown(t) ? 0 : t.durationSec;
-      if(seekEl1){ seekEl1.disabled = false; seekEl1.value = 0; seekEl1.max = durInit; syncSeekFill(seekEl1); }
+      /* 長さが分からない曲ではシークバーが効かない見た目（無効化）にしておく。実測できたら applyMeasuredDuration で戻す */
+      if(seekEl1){ seekEl1.disabled = trackUnknown(t); seekEl1.value = 0; seekEl1.max = durInit; syncSeekFill(seekEl1); }
       if(sc1) sc1.textContent = "0:00";
       if(sd1) sd1.textContent = durInit ? fmt(durInit) : "長さ不明";
     }
@@ -1736,14 +1741,14 @@
      や単色塗りではなく、画像そのものが棒の中に映る）。
      ※ YouTube埋め込みの音声は仕組み上 Web Audio API で解析できないため、実際の
        周波数データではなく、再生中だけ音楽らしく揺れる疑似モーションで長さを変える。
-     再生中だけ動き、一時停止ではその形のまま止まる。 */
+     停止中は動かさず、棒をテーマ色でうっすら塗った輪として見せる（中央の空洞はそのまま）。 */
   var SPEC_BARS = 90;
   var spec = { t: 0, lastTs: 0, raf: 0, running: false, bands: [], targets: [], targetTimer: 0, beatTimer: 0, spikeTimer: 0 };
   for(var specI = 0; specI < SPEC_BARS; specI++){ spec.bands.push(0.12); spec.targets.push(0.12); }
   function specCanvas(){ return $("artworkFx"); }
   /* スペクトラムの土台色は、アートワークが置かれているカードの地色（--surface）と
      全く同じ色にする（ページ背景の --bg で塗るとカードとの間にわずかな色差が出る） */
-  var specColorCache = { key: "", bg: "#141416", soft: "#1f1f22" };
+  var specColorCache = { key: "", bg: "#141416", soft: "#1f1f22", accent: "#ff3b30" };
   function specColors(){
     var key = (document.documentElement.getAttribute("data-base") || "") + "/" + (document.documentElement.getAttribute("data-accent") || "");
     if(specColorCache.key !== key){
@@ -1751,8 +1756,10 @@
         var cs = getComputedStyle(document.documentElement);
         var bg = (cs.getPropertyValue("--surface") || "").trim();
         var soft = (cs.getPropertyValue("--surface-2") || "").trim();
+        var acc = (cs.getPropertyValue("--red") || "").trim();
         if(bg) specColorCache.bg = bg;
         if(soft) specColorCache.soft = soft;
+        if(acc) specColorCache.accent = acc;
       }catch(e){ /* 読めないときは前回の色のまま */ }
       specColorCache.key = key;
     }
@@ -1786,12 +1793,15 @@
     var halfGap = step * 0.30;   /* 棒の太さは間隔の約4割。残りは隙間にする */
     /* 全ての棒を1つのパスにする：各棒は内側の端（半径R0）から外向きに伸びる細長い四角形。
        棒同士は重ならないので、そのままクリップしてジャケット画像を流し込める */
+    var idleSpec = !playerIsPlaying;
     ctx.beginPath();
     for(var i = 0; i < SPEC_BARS; i++){
       var th = i * step - Math.PI / 2;
       var band = spec.bands[i];
-      /* 長さ：普段は短めにばらつき、値が大きい棒だけぐっと長く伸びる */
-      var len = H * (0.016 + Math.pow(band, 2.1) * 0.175);
+      /* 長さ：普段は短めにばらつき、値が大きい棒だけぐっと長く伸びる。
+         停止中は輪が細い点線に見えてしまわないよう、最低限の長さを確保する */
+      var len = idleSpec ? H * (0.030 + Math.max(band, 0.25) * 0.05)
+                         : H * (0.016 + Math.pow(band, 2.1) * 0.175);
       var ro = Math.min(R0 + len, maxR);
       var a1 = th - halfGap, a2 = th + halfGap;
       var c1 = Math.cos(a1), s1 = Math.sin(a1), c2 = Math.cos(a2), s2 = Math.sin(a2);
@@ -1800,6 +1810,15 @@
       ctx.lineTo(cx + c2 * ro, cy + s2 * ro);
       ctx.lineTo(cx + c2 * R0, cy + s2 * R0);
       ctx.closePath();
+    }
+    if(idleSpec){
+      /* 停止中：棒の中に画像は映さず、テーマ色でうっすら塗って輪として見せる（中央の黒い空洞はそのまま空けておく） */
+      ctx.save();
+      ctx.globalAlpha = 0.32;
+      ctx.fillStyle = specColors().accent;
+      ctx.fill();
+      ctx.restore();
+      return;
     }
     ctx.save();
     ctx.clip();
@@ -1868,7 +1887,7 @@
     } else {
       spec.running = false;
       if(spec.raf){ cancelAnimationFrame(spec.raf); spec.raf = 0; }
-      specDraw(); /* 一時停止時は、その形のまま静止画として残す */
+      specDraw(); /* 停止時はテーマ色の輪として描き直す */
     }
   }
   function syncSpectrum(){
@@ -1920,6 +1939,34 @@
   function persistSelection(){
     state.playlists.forEach(function(p){ savedSel[plKey(p)] = !!p.included; });
     try{ localStorage.setItem(LS_SEL_KEY, JSON.stringify(savedSel)); }catch(e){ /* 保存できなくても動作は続行 */ }
+  }
+  /* ---------- 再生中に実測した曲の長さ（動画ID → 秒。端末に保存） ----------
+     再生画面で分かった長さをここに覚えておき、「選ぶ」画面・下部ボタンの合計にも
+     反映することで、画面ごとに合計時間が食い違わないようにする */
+  var LS_DUR_KEY = "ytmixer_durations";
+  var measuredDurations = {};
+  try{
+    var savedDur = JSON.parse(localStorage.getItem(LS_DUR_KEY) || "{}");
+    if(savedDur && typeof savedDur === "object" && !Array.isArray(savedDur)) measuredDurations = savedDur;
+  }catch(e){ measuredDurations = {}; }
+  function rememberDuration(videoId, sec){
+    if(!videoId || !(sec > 0)) return;
+    var r = Math.round(sec);
+    if(measuredDurations[videoId] === r) return;
+    measuredDurations[videoId] = r;
+    var keys = Object.keys(measuredDurations);
+    if(keys.length > 3000) keys.slice(0, keys.length - 3000).forEach(function(k){ delete measuredDurations[k]; }); // 肥大化防止に古いものから間引く
+    try{ localStorage.setItem(LS_DUR_KEY, JSON.stringify(measuredDurations)); }catch(e){ /* 保存できなくても動作は続行 */ }
+  }
+  // 長さが分からない曲に、以前実測した長さがあれば補う
+  function applyKnownDurations(tracks){
+    if(!tracks) return;
+    tracks.forEach(function(t){
+      if(t && t.videoId && trackUnknown(t)){
+        var d = measuredDurations[t.videoId];
+        if(typeof d === "number" && d > 0) t.durationSec = d;
+      }
+    });
   }
   /* ---------- 非表示にしたプレイリストを覚える（プレイリストID／キー → 名前。端末に保存して次回も引き継ぐ） ---------- */
   var LS_HIDDEN_KEY = "ytmixer_hidden";
@@ -2832,24 +2879,43 @@
     var totalEl = $("playTotalTime"), subEl = $("playTotalSub");
     if(!totalEl || !state.result.length) return;
     var sec = resultSec(), unknown = resultUnknown();
-    totalEl.textContent = "合計 " + fmt(sec) + (unknown > 0 ? "（分かる曲のみ）" : "");
+    totalEl.textContent = "合計 " + fmt(sec) + (unknown > 0 ? "（判明分）" : "");
     if(subEl){
       var parts = [];
       if(unknown > 0) parts.push(unknown + "曲は長さ不明");
       subEl.textContent = parts.join(" ・ ");
     }
   }
-  // 再生中にプレイヤーから実測の長さが取れたら、その曲と合計へ反映する
+  // 再生中にプレイヤーから実測の長さが取れたら、その曲と合計へ反映する。
+  // 実測値は端末に保存し、元のプレイリスト側の同じ曲にも反映するので、
+  // 「選ぶ」画面・下部ボタンの合計と再生画面の合計が食い違わない
   function applyMeasuredDuration(resultIdx, durSec){
     if(resultIdx < 0 || !state.result[resultIdx] || !(durSec > 0)) return;
     var rounded = Math.round(durSec);
     if(state.result[resultIdx].durationSec === rounded) return;
     state.result[resultIdx].durationSec = rounded;
+    var mt = state.result[resultIdx];
+    if(mt.videoId){
+      rememberDuration(mt.videoId, rounded);
+      state.playlists.forEach(function(pl){
+        var touched = false;
+        (pl.tracks || []).forEach(function(pt){
+          if(pt.videoId === mt.videoId && trackUnknown(pt)){ pt.durationSec = rounded; touched = true; }
+        });
+        if(touched) pl._totalsCache = null;
+      });
+    }
     updatePlaySummary();
     var li = document.querySelector('#resultList li[data-result-idx="' + resultIdx + '"]');
     if(li){
       var durEl = li.querySelector(".dur");
       if(durEl){ durEl.textContent = fmt(rounded); durEl.classList.remove("dur-unknown"); }
+    }
+    // いま再生中の曲の長さが分かったら、シークバーも使える見た目に戻す
+    if(resultIdx === currentResultIdx()){
+      var sb = $("seekBar");
+      if(sb && sb.disabled){ sb.disabled = false; sb.max = rounded; syncSeekFill(sb); }
+      var sd = $("seekDur"); if(sd) sd.textContent = fmt(rounded);
     }
     renderStats();
   }
@@ -3185,6 +3251,7 @@
         });
         return chain;
       }).then(function(){
+        applyKnownDurations(tracks); // APIで取れなかった曲も、以前に実測した長さがあれば補う
         pl.loading = false;
         if(!tracks.length){
           pl.included = false;
@@ -3316,7 +3383,7 @@
       showStatus("そのプレイリストを読み込めませんでした。URLや公開設定を確認してください");
     });
   }
-  /* ---------- URLだけで追加した曲の曲名・アーティスト名を oEmbed で補う（APIキー不要） ---------- */
+  /* ---------- URLを含む行の曲名・アーティスト名を oEmbed の正式なものにそろえる（APIキー不要） ---------- */
   var oembedCache = {};
   function fetchVideoMeta(videoId){
     if(oembedCache[videoId]) return oembedCache[videoId];
@@ -3328,22 +3395,31 @@
     return p;
   }
   function enrichVideoTitles(pl){
-    var targets = pl.tracks.filter(function(t){ return t.videoId && t.title === "動画 " + t.videoId; });
+    // URLを含む行は、手入力の曲名・アーティスト名より oEmbed の正式な曲名を優先する
+    // （「アーティスト - 曲名」の順で書いてしまっても、再生画面で表示が逆にならないようにするため）
+    var targets = pl.tracks.filter(function(t){ return t.videoId; });
     if(!targets.length) return;
+    var prevTitles = {};
+    targets.forEach(function(t){ prevTitles[t.videoId] = t.title; });
     Promise.all(targets.map(function(t){ return fetchVideoMeta(t.videoId); })).then(function(metas){
       var changed = false;
+      var byId = {};
       targets.forEach(function(t, i){
+        byId[t.videoId] = t;
         var m = metas[i];
-        if(m && m.title){ t.title = m.title; if(m.artist && !t.artist) t.artist = m.artist; changed = true; }
+        if(m && m.title){
+          if(t.title !== m.title){ t.title = m.title; changed = true; }
+          if(m.artist && t.artist !== m.artist){ t.artist = m.artist; changed = true; }
+        }
       });
       if(!changed) return;
-      // ミックス結果にも同じ動画があれば、表示名をそろえる
+      // ミックス結果にも同じ動画があれば、表示名をそろえる（このリストから入った曲＝書き換え前の曲名のままのものだけを対象にする）
       state.result.forEach(function(rt, ri){
-        if(!rt.videoId || rt.title !== "動画 " + rt.videoId) return;
-        var src = null;
-        targets.forEach(function(t){ if(t.videoId === rt.videoId) src = t; });
+        if(!rt.videoId) return;
+        var src = byId[rt.videoId];
         if(!src) return;
-        rt.title = src.title; if(src.artist && !rt.artist) rt.artist = src.artist;
+        if(rt.title !== prevTitles[rt.videoId]) return;
+        rt.title = src.title; if(src.artist) rt.artist = src.artist;
         var li = document.querySelector('#resultList li[data-result-idx="' + ri + '"]');
         if(li){
           var inner = li.querySelector(".tl-title-inner"); if(inner) inner.textContent = rt.title;
@@ -3358,6 +3434,7 @@
   }
   function addManualPlaylist(name, tracks){
     if(!name) name = "プレイリスト " + (state.playlists.length + 1);
+    applyKnownDurations(tracks); // 以前に再生して実測できた長さがあれば、最初から合計に反映する
     var newKey = "name:" + name;
     // 同じ名前で非表示中だったものがあれば、新しく追加するので表示に戻す
     if(isHiddenKey(newKey)){ delete hiddenMap[newKey]; persistHidden(); renderHiddenList(); }
@@ -3504,7 +3581,7 @@
   }
   setInterval(function(){
     if(seekDragging || !ytPlayer || !ytPlayerReady) return;
-    var sb = $("seekBar"); if(!sb || sb.disabled) return;
+    var sb = $("seekBar"); if(!sb) return; /* 長さ不明で無効化中の曲でも、実測のために長さの取得は続ける */
     try{
       var cur = ytPlayer.getCurrentTime(), dur = ytPlayer.getDuration();
       if(typeof dur === "number" && dur > 0){
