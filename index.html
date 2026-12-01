@@ -913,7 +913,6 @@
       .lyrics-back-btn:active{transform:scale(.96)}
       /* 車モードの歌詞エリア：文字サイズ（24px）はそのままに、以前の3行分から
          上下合わせて1行分（約56px）削って2行分が見える高さに固定する。
-         削った分は .car-mode.lyrics-open の要素間隔（gap）を広げて全体の余白に回す。
          中だけスクロールする */
       .car-lyrics-panel{
         position:relative;flex:none;height:183px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
@@ -923,19 +922,19 @@
       .car-lyrics-panel .lyrics-line.active{color:var(--lyrics-on)}
       .car-lyrics-panel .lyrics-msg{font-size:18px}
       .car-lyrics-panel .lyrics-back-btn{font-size:16px;min-height:48px;padding:10px 20px}
-      /* 車モードで歌詞を開いている間は、アートワークと曲名を小さくして歌詞エリアに高さを回す */
-      /* 歌詞エリアを1行分（約56px）狭めた分は、要素間の gap を 14px→25px に広げて
-         車モード全体の余白（ゆとり）に回す（5か所の間隔で合計約55px） */
-      .car-mode.lyrics-open{gap:25px}
-      /* 歌詞表示中は、アートワークと歌詞エリアを少し下へ寄せ、操作ボタン列は少し上へ寄せる。
-         アートワーク側は上マージン、歌詞側は上マージンで下げ、ボタン列は下マージンで
-         画面下端から少し浮かせる（margin-top:auto の余白がその分縮むので全体は崩れない） */
-      .car-mode.lyrics-open .car-art-slot{margin-top:18px}
-      .car-mode.lyrics-open .car-lyrics-panel{margin-top:8px}
-      .car-mode.lyrics-open .car-controls{margin-bottom:22px}
-      .car-mode.lyrics-open .car-art-slot .artwork-wrap{height:clamp(100px, calc(100dvh - 690px), 320px)}
-      .car-mode.lyrics-open .car-title{font-size:clamp(24px,6.5vw,38px);-webkit-line-clamp:1}
-      .car-mode.lyrics-open .car-artist{font-size:clamp(17px,4.8vw,26px)}
+      /* 車モードで歌詞を開いている間は、曲名〜アーティスト名〜シークバー〜歌詞エリアまでの
+         縦の間隔と高さをしっかり詰め（gap 25px→12px、上下マージンと行間も圧縮）、
+         空いた高さの分だけアートワークを大きくする。
+         歌詞エリア自体の高さ（183px）・文字サイズ（24px）・見える行数は変えない */
+      .car-mode.lyrics-open{gap:12px}
+      .car-mode.lyrics-open .car-art-slot{margin-top:4px}
+      .car-mode.lyrics-open .car-lyrics-panel{margin-top:0}
+      .car-mode.lyrics-open .car-controls{margin-bottom:8px}
+      .car-mode.lyrics-open .car-art-slot .artwork-wrap{height:clamp(100px, calc(100dvh - 590px), 420px)}
+      .car-mode.lyrics-open .car-title{font-size:clamp(24px,6.5vw,38px);line-height:1.15;-webkit-line-clamp:1}
+      .car-mode.lyrics-open .car-artist{font-size:clamp(17px,4.8vw,26px);margin-top:2px}
+      .car-mode.lyrics-open .car-seek{margin-top:-14px}
+      .car-mode.lyrics-open .car-times{margin-top:5px;line-height:1.15}
       .car-mode.lyrics-open .car-hint{display:none}
       .car-lyrics-btn{
         display:flex;align-items:center;justify-content:center;gap:10px;
