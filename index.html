@@ -923,17 +923,23 @@
       .car-lyrics-panel .lyrics-msg{font-size:18px}
       .car-lyrics-panel .lyrics-back-btn{font-size:16px;min-height:48px;padding:10px 20px}
       /* 車モードで歌詞を開いている間は、曲名〜アーティスト名〜シークバー〜歌詞エリアまでの
-         縦の間隔と高さをしっかり詰め（gap 25px→12px、上下マージンと行間も圧縮）、
+         縦の間隔と高さを詰め（gap 25px→12px、上下マージンと行間も圧縮）、
          空いた高さの分だけアートワークを大きくする。
-         歌詞エリア自体の高さ（183px）・文字サイズ（24px）・見える行数は変えない */
+         歌詞エリア自体の高さ（183px）・文字サイズ（24px）・見える行数は変えない。
+         ただし詰めすぎで窮屈だったため、歌詞エリアの開始位置を約20px下げる分だけ
+         曲名〜アーティスト名〜シークバーまわりの余白に配分し直した：
+         曲名→アーティスト名 +6px、アーティスト名→シークバー +8px、
+         シークバー→歌詞エリア +6px で合計 +20px。
+         アートワークの高さは変えず、下側の margin-top:auto がこの20pxを吸収するので
+         全体が1画面に収まる構成も維持する */
       .car-mode.lyrics-open{gap:12px}
       .car-mode.lyrics-open .car-art-slot{margin-top:4px}
-      .car-mode.lyrics-open .car-lyrics-panel{margin-top:0}
+      .car-mode.lyrics-open .car-lyrics-panel{margin-top:6px}
       .car-mode.lyrics-open .car-controls{margin-bottom:8px}
       .car-mode.lyrics-open .car-art-slot .artwork-wrap{height:clamp(100px, calc(100dvh - 590px), 420px)}
       .car-mode.lyrics-open .car-title{font-size:clamp(24px,6.5vw,38px);line-height:1.15;-webkit-line-clamp:1}
-      .car-mode.lyrics-open .car-artist{font-size:clamp(17px,4.8vw,26px);margin-top:2px}
-      .car-mode.lyrics-open .car-seek{margin-top:-14px}
+      .car-mode.lyrics-open .car-artist{font-size:clamp(17px,4.8vw,26px);margin-top:8px}
+      .car-mode.lyrics-open .car-seek{margin-top:-6px}
       .car-mode.lyrics-open .car-times{margin-top:5px;line-height:1.15}
       .car-mode.lyrics-open .car-hint{display:none}
       .car-lyrics-btn{
