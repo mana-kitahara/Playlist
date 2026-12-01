@@ -791,8 +791,6 @@
         padding:0 4px;display:none;pointer-events:none;
       }
       .car-loop-btn[data-loop="one"] .loop-badge{display:block}
-      /* 車モードの操作列で再生ボタンを中央に保つための空き（ループボタンと同幅） */
-      .car-controls-spacer{width:88px;height:88px;min-width:88px;flex:none}
       /* 車モード本体：全画面を覆う専用レイアウト。文字とボタンを特大にし、高コントラストにする */
       body.car-on{overflow:hidden}
       .car-mode{
@@ -862,9 +860,11 @@
       /* 歌詞の行：少し大きめ・濃いめの文字と広めの行間で読みやすくする。同期歌詞の行はタップでその時刻へシークできる */
       .lyrics-line{font-size:17px;line-height:1.95;color:var(--ink-2);overflow-wrap:anywhere;padding:3px 10px 3px 12px;border-radius:8px}
       .lyrics-line[data-li]{cursor:pointer}
-      /* 現在行：太字だけでなくテーマ色の文字＋背景ハイライトで明示する（左端のマーカーは付けない） */
+      /* 現在行：控えめな強調にする。背景ハイライトはごく薄く、文字色もテーマ色へ少し寄せるだけにし、
+         太さも一段だけ上げる（左端のマーカーは付けない） */
       .lyrics-line.active{
-        color:var(--red);font-weight:900;background:var(--red-soft);
+        color:color-mix(in srgb, var(--red) 55%, var(--ink));font-weight:700;
+        background:color-mix(in srgb, var(--red) 6%, transparent);
       }
       /* 歌詞エリア右上の閉じるボタン（✕）：歌詞表示中は「歌詞」ボタンの代わりにこれで閉じる */
       .lyrics-close-btn{
@@ -894,10 +894,10 @@
         box-shadow:0 4px 14px rgba(0,0,0,.3);
       }
       .lyrics-back-btn:active{transform:scale(.96)}
-      /* 車モードの歌詞エリア：残りの高さいっぱいに広がり、中だけスクロールする。
-         最低でも4〜5行は同時に見える高さを確保し、文字は通常画面より大きく・濃くする */
+      /* 車モードの歌詞エリア：文字サイズ（24px）はそのままに、3行分が見える高さに固定し、
+         余った高さはアートワークへ回す。中だけスクロールする */
       .car-lyrics-panel{
-        position:relative;flex:1 1 auto;min-height:min(252px,36dvh);overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
+        position:relative;flex:none;height:239px;overflow-y:auto;touch-action:pan-y;overscroll-behavior:contain;
         border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:58px 18px 14px;
       }
       .car-lyrics-panel .lyrics-line{font-size:24px;line-height:1.9;color:var(--ink-2);padding:5px 12px 5px 14px}
@@ -905,7 +905,7 @@
       .car-lyrics-panel .lyrics-back-btn{font-size:16px;min-height:48px;padding:10px 20px}
       /* 車モードで歌詞を開いている間は、アートワークと曲名を小さくして歌詞エリアに高さを回す */
       .car-mode.lyrics-open{gap:9px}
-      .car-mode.lyrics-open .car-art-slot .artwork-wrap{height:clamp(84px,14dvh,150px)}
+      .car-mode.lyrics-open .car-art-slot .artwork-wrap{height:clamp(100px, calc(100dvh - 645px), 320px)}
       .car-mode.lyrics-open .car-title{font-size:clamp(24px,6.5vw,38px);-webkit-line-clamp:1}
       .car-mode.lyrics-open .car-artist{font-size:clamp(17px,4.8vw,26px)}
       .car-mode.lyrics-open .car-hint{display:none}
@@ -1248,7 +1248,7 @@
         <button class="lyrics-back-btn" id="carLyricsBackBtn" type="button" hidden>現在位置に戻る</button>
       </div>
       <div class="car-controls">
-        <span class="car-controls-spacer" aria-hidden="true"></span>
+        <button class="car-btn" id="carShuffleBtn" type="button" aria-label="シャッフルし直す" title="シャッフル"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.59 9.17L5.41 4 4 5.41l5.17 5.17 1.42-1.41zM14.5 4l2.04 2.04L4 18.59 5.41 20 17.96 7.46 20 9.5V4h-5.5zm.33 9.41l-1.41 1.41 3.13 3.13L14.5 20H20v-5.5l-2.04 2.04-3.13-3.13z"/></svg></button>
         <button class="car-btn main" id="carPlayBtn" type="button" aria-label="再生／一時停止"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg></button>
         <button class="car-btn car-loop-btn" id="carLoopBtn" type="button" data-loop="off" aria-label="ループ再生：オフ（押すとプレイリスト全体のループ）" title="ループ再生">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z"/></svg>
@@ -4336,9 +4336,11 @@
     var er = el.getBoundingClientRect();
     var target = panel.scrollTop + (er.top - pr.top) - (panel.clientHeight - er.height) / 2;
     target = Math.max(0, target);
-    panel._lyrProgTop = target;
-    panel._lyrProgAt = Date.now();
     panel.scrollTop = target;
+    /* 目標位置ではなく、実際に動いた位置（末尾付近では上限で止まる）を記録する。
+       目標のまま記録すると、止まった位置との差を「手動スクロール」と誤判定して追随が切れてしまう */
+    panel._lyrProgTop = panel.scrollTop;
+    panel._lyrProgAt = Date.now();
   }
   function scrollLyricsToActive(){
     [["lyricsBody", "lyricsPanel"], ["carLyricsBody", "carLyricsPanel"]].forEach(function(pair){
@@ -4422,8 +4424,8 @@
     p.addEventListener("touchmove", function(){ if(lyricsState.lines) setLyricsFollow(false); }, { passive: true });
     p.addEventListener("scroll", function(){
       if(!lyricsState.lines) return;
-      if(Date.now() - (p._lyrProgAt || 0) < 150) return;
-      if(typeof p._lyrProgTop === "number" && Math.abs(p.scrollTop - p._lyrProgTop) <= 3) return;
+      if(Date.now() - (p._lyrProgAt || 0) < 400) return;
+      if(typeof p._lyrProgTop === "number" && Math.abs(p.scrollTop - p._lyrProgTop) <= 4) return;
       setLyricsFollow(false);
     }, { passive: true });
   });
@@ -4464,20 +4466,36 @@
     for(var i = 0; i < lines.length; i++){
       if(lines[i].time <= cur + 0.25) act = i; else break;
     }
-    if(act === lyricsState.active) return;
-    lyricsState.active = act;
-    [["lyricsBody", "lyricsPanel"], ["carLyricsBody", "carLyricsPanel"]].forEach(function(pair){
-      var body = $(pair[0]); if(!body) return;
-      var prev = body.querySelector(".lyrics-line.active");
-      if(prev) prev.classList.remove("active");
-      if(act < 0) return;
-      var el = body.querySelector('[data-li="' + act + '"]');
-      if(!el) return;
-      el.classList.add("active");
-      var panel = $(pair[1]);
-      /* 自動追随中は現在行がエリアの中央付近に保たれるようスクロールする（手動スクロール中は止める） */
-      if(panel && !panel.hidden && lyricsAutoFollow) scrollLyricsToLine(panel, el);
-    });
+    if(act !== lyricsState.active){
+      lyricsState.active = act;
+      [["lyricsBody", "lyricsPanel"], ["carLyricsBody", "carLyricsPanel"]].forEach(function(pair){
+        var body = $(pair[0]); if(!body) return;
+        var prev = body.querySelector(".lyrics-line.active");
+        if(prev) prev.classList.remove("active");
+        if(act < 0) return;
+        var el = body.querySelector('[data-li="' + act + '"]');
+        if(!el) return;
+        el.classList.add("active");
+        var panel = $(pair[1]);
+        /* 自動追随中は現在行がエリアの中央付近に保たれるようスクロールする（手動スクロール中は止める） */
+        if(panel && !panel.hidden && lyricsAutoFollow) scrollLyricsToLine(panel, el);
+      });
+      return;
+    }
+    /* 現在行が変わらなくても、追随中は現在行が見える範囲から外れていたら中央へ戻し続ける。
+       レイアウト変化（歌詞エリアの開閉・アートワークの大きさ変更など）で位置がずれても追随が切れないようにする。
+       手動スクロールで止めた場合は lyricsAutoFollow が false なので、ここでは触らない */
+    if(lyricsAutoFollow && act >= 0){
+      [["lyricsBody", "lyricsPanel"], ["carLyricsBody", "carLyricsPanel"]].forEach(function(pair){
+        var body = $(pair[0]), panel = $(pair[1]);
+        if(!body || !panel || panel.hidden) return;
+        var el = body.querySelector('[data-li="' + act + '"]');
+        if(!el) return;
+        var pr = panel.getBoundingClientRect();
+        var er = el.getBoundingClientRect();
+        if(er.top < pr.top + 2 || er.bottom > pr.bottom - 2) scrollLyricsToLine(panel, el);
+      });
+    }
   }, 400);
 
   /* ---------- 車モード ----------
@@ -4607,6 +4625,12 @@
     var pb2 = $("playerPrevBtn"), nb2 = $("playerNextBtn");
     if(pb2) pb2.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos <= 0;
     if(nb2) nb2.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos >= playerQueue.length - 1;
+  });
+  var carShuffleBtn = $("carShuffleBtn");
+  if(carShuffleBtn) carShuffleBtn.addEventListener("click", function(){
+    /* 車モードのシャッフルも通常画面のシャッフルボタンと同じ処理（結果をシャッフルし直す）に任せ、動作と状態を共有する */
+    var b = $("playerShuffleBtn");
+    if(b && !b.disabled) b.click();
   });
 
   /* ジェスチャ：縦の動きが大きければ曲変更、横の動きが大きければシーク。
