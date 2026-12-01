@@ -412,8 +412,10 @@
       .g-chip:active{transform:scale(.96)}
       .g-chip.on{background:var(--red);border-color:var(--red);color:var(--on-accent)}
       .g-chip.new{background:transparent;border-style:dashed;color:var(--muted)}
-      /* フォルダ選択中だけ出す小さな管理ボタン（名前を変更／フォルダを削除） */
-      .group-manage{display:flex;gap:16px;margin-top:2px;padding:0 2px}
+      /* フォルダ選択中だけ出す管理行（左：フォルダを編集／右端：フォルダ内を全選択） */
+      .group-manage{display:flex;gap:16px;margin-top:2px;padding:0 2px;align-items:center}
+      /* 「フォルダを編集」を押したときだけその場に展開する編集パネル（名前を変更／フォルダを削除） */
+      .group-edit-panel{display:flex;gap:16px;margin-top:6px;padding:6px 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg)}
       .g-text-btn{
         background:none;border:0;padding:4px 2px;min-height:30px;cursor:pointer;
         font-size:12px;font-weight:700;color:var(--muted);
@@ -907,9 +909,12 @@
             <div class="group-bar" id="groupBar" hidden>
               <div class="group-chips" id="groupChips" aria-label="フォルダで絞り込み"></div>
               <div class="group-manage" id="groupManage" hidden>
+                <button class="g-text-btn" type="button" id="groupEditBtn" aria-expanded="false" aria-controls="groupEditPanel">フォルダを編集</button>
+                <button class="g-text-btn push-right" type="button" id="groupSelectAllBtn">フォルダ内を全選択</button>
+              </div>
+              <div class="group-edit-panel" id="groupEditPanel" hidden>
                 <button class="g-text-btn" type="button" id="groupRenameBtn">名前を変更</button>
                 <button class="g-text-btn danger" type="button" id="groupDeleteBtn">フォルダを削除</button>
-                <button class="g-text-btn push-right" type="button" id="groupSelectAllBtn">フォルダ内を全選択</button>
               </div>
               <div class="group-form" id="groupCreateForm" hidden>
                 <input type="text" id="groupCreateInput" placeholder="フォルダ名" autocomplete="off" maxlength="30" aria-label="新しいフォルダ名" />
@@ -1974,6 +1979,7 @@
     }
   }catch(e){ groupsState = { list: [], assign: {}, weights: {} }; }
   var activeGroupFilter = "all"; // "all"=すべて / "none"=未分類 / それ以外はフォルダID
+  var folderEditOpen = false;    // 管理行の「フォルダを編集」展開状態（普段は閉じて名前変更・削除を隠す）
   var assignTargetId = null;     // 振り分けパネルの対象（プレイリストID）
   function persistGroups(){
     try{ localStorage.setItem(LS_GROUPS_KEY, JSON.stringify(groupsState)); }catch(e){ /* 保存できなくても動作は続行 */ }
@@ -2053,16 +2059,26 @@
     html += '<button class="g-chip new" type="button" data-gnew="1">＋新規</button>';
     var chipsEl = $("groupChips");
     if(chipsEl) chipsEl.innerHTML = html;
-    // フォルダを選んでいる間だけ、その下に小さく管理ボタンを出す（名前変更フォーム表示中は隠す）
+    // フォルダを選んでいる間だけ、その下に管理行を出す（左：フォルダを編集／右端：フォルダ内を全選択。名前変更フォーム表示中は隠す）
     var manage = $("groupManage");
     if(manage){
       var renameForm = $("groupRenameForm");
-      manage.hidden = !currentFilterGroup() || (renameForm && !renameForm.hidden);
+      var renameOpen = !!(renameForm && !renameForm.hidden);
+      var hasGroup = !!currentFilterGroup();
+      manage.hidden = !hasGroup || renameOpen;
+      // 編集パネル（名前を変更／フォルダを削除）は「フォルダを編集」を押したときだけ展開する
+      var editPanel = $("groupEditPanel");
+      if(editPanel) editPanel.hidden = !hasGroup || renameOpen || !folderEditOpen;
+      var editBtn = $("groupEditBtn");
+      if(editBtn) editBtn.setAttribute("aria-expanded", String(hasGroup && !renameOpen && folderEditOpen));
     }
   }
   function closeGroupForms(){
     var cf = $("groupCreateForm"); if(cf) cf.hidden = true;
     var rf = $("groupRenameForm"); if(rf) rf.hidden = true;
+    folderEditOpen = false; // フォームを閉じたら編集パネルも畳んでスッキリした状態に戻す
+    var ep = $("groupEditPanel"); if(ep) ep.hidden = true;
+    var eb = $("groupEditBtn"); if(eb) eb.setAttribute("aria-expanded", "false");
   }
   function createGroupFromInput(){
     var inp = $("groupCreateInput");
@@ -2154,6 +2170,7 @@
       }
       if(e.target.closest && e.target.closest("[data-gnew]")){
         closeAssignPanel();
+        folderEditOpen = false;
         var rf = $("groupRenameForm"); if(rf) rf.hidden = true;
         var f = $("groupCreateForm");
         if(f){
@@ -2167,6 +2184,12 @@
     // 振り分けパネル内の新規フォルダ入力で Enter を押したら、その場で作成して振り分ける
     bar.addEventListener("keydown", function(e){
       if(e.target && e.target.id === "groupAssignNewInput" && e.key === "Enter"){ e.preventDefault(); createGroupFromAssignPanel(); }
+    });
+    var editBtn = $("groupEditBtn");
+    if(editBtn) editBtn.addEventListener("click", function(){
+      if(!currentFilterGroup()) return;
+      folderEditOpen = !folderEditOpen;
+      renderGroupBar();
     });
     var createBtn = $("groupCreateBtn");
     if(createBtn) createBtn.addEventListener("click", createGroupFromInput);
