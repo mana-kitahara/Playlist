@@ -484,6 +484,40 @@
       }
       .hidden-restore-btn:active{transform:scale(.97)}
 
+      /* スリープタイマー（設定パネル内の選択肢） */
+      .sleep-btns{display:flex;gap:6px;margin-top:6px}
+      .sleep-btn{
+        flex:1;border:1.5px solid var(--line);background:var(--bg);color:var(--ink);
+        border-radius:10px;padding:8px 4px;cursor:pointer;min-height:40px;
+        font-size:13.5px;font-weight:800;line-height:1.3;
+      }
+      .sleep-btn:active{transform:scale(.97)}
+      .sleep-btn[aria-checked="true"]{border-color:var(--red);background:var(--red-soft);box-shadow:inset 0 0 0 1px var(--red)}
+      .sleep-left{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+
+      /* 保存したミックス（「選ぶ」画面の収納式エリア内） */
+      .saved-mix-body{padding:12px 18px 16px;border-top:1px solid var(--line)}
+      .saved-mix-body .group-form{margin-top:10px}
+      .mix-row{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);padding:9px 12px;margin-top:8px}
+      .mix-row-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+      .mix-row-meta{font-size:11.5px;color:var(--muted);line-height:1.45}
+      .share-row{margin-top:14px;border-top:1px dashed var(--line);padding-top:12px}
+
+      /* 曲一覧：長押しで出す「今後この曲を入れない」ボタンの重ね表示（行全体に重ねる） */
+      .track-excl-overlay{
+        position:absolute;inset:0;z-index:3;display:none;
+        align-items:center;justify-content:center;
+        background:color-mix(in srgb, var(--surface) 78%, transparent);
+        padding:6px;
+      }
+      .tracklist li.excl-armed .track-excl-overlay{display:flex}
+      .track-excl-btn{
+        background:var(--red);color:var(--on-accent);border:1.5px solid rgba(255,255,255,.9);border-radius:999px;
+        padding:8px 16px;min-height:42px;font-size:13px;font-weight:900;line-height:1.35;letter-spacing:.02em;
+        box-shadow:0 2px 10px rgba(0,0,0,.3);white-space:nowrap;cursor:pointer;
+      }
+      .track-excl-btn:active{transform:scale(.96)}
+
       /* mix settings */
       .seg{display:grid;grid-template-columns:1fr 1fr;gap:9px}
       .seg button{
@@ -1093,6 +1127,16 @@
               </button>
             </div>
           </div>
+          <div class="sleep-picker">
+            <p class="theme-label mt">スリープタイマー</p>
+            <div class="sleep-btns" role="radiogroup" aria-label="スリープタイマー">
+              <button class="sleep-btn" type="button" role="radio" aria-checked="true" data-sleep="0">オフ</button>
+              <button class="sleep-btn" type="button" role="radio" aria-checked="false" data-sleep="15">15分</button>
+              <button class="sleep-btn" type="button" role="radio" aria-checked="false" data-sleep="30">30分</button>
+              <button class="sleep-btn" type="button" role="radio" aria-checked="false" data-sleep="60">60分</button>
+            </div>
+            <p class="sleep-left" id="sleepLeft" hidden></p>
+          </div>
           <div class="btn-row">
             <button class="btn" id="settingsReloadBtn" type="button">↻ プレイリストを再読み込み</button>
             <button class="btn ghost" id="settingsLogoutBtn" type="button">ログアウト</button>
@@ -1144,6 +1188,31 @@
           <details class="card hidden-fold" id="hiddenFold" hidden>
             <summary><span class="dot"></span>非表示中 <span id="hiddenCount">0</span>件<span class="chev" aria-hidden="true">▾</span></summary>
             <div id="hiddenList"></div>
+          </details>
+
+          <details class="card hidden-fold" id="savedMixFold">
+            <summary><span class="dot"></span>保存したミックス <span id="savedMixCount">0</span>件<span class="chev" aria-hidden="true">▾</span></summary>
+            <div class="saved-mix-body">
+              <button class="btn small" id="saveMixBtn" type="button">今の組み合わせを保存</button>
+              <div class="group-form" id="saveMixForm" hidden>
+                <input type="text" id="saveMixName" placeholder="ミックスの名前" autocomplete="off" maxlength="30" aria-label="ミックスの名前" />
+                <button class="btn primary small" type="button" id="saveMixConfirm">保存</button>
+                <button class="btn small" type="button" id="saveMixCancel">キャンセル</button>
+              </div>
+              <div id="savedMixList"></div>
+              <div class="share-row">
+                <button class="btn small" id="shareMixBtn" type="button">この組み合わせをリンクで共有</button>
+                <div class="group-form" id="shareLinkForm" hidden>
+                  <input type="text" id="shareLinkInput" readonly aria-label="共有リンク" />
+                  <button class="btn primary small" type="button" id="shareCopyBtn">コピー</button>
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details class="card hidden-fold" id="excludedFold" hidden>
+            <summary><span class="dot"></span>除外中の曲 <span id="excludedCount">0</span>件<span class="chev" aria-hidden="true">▾</span></summary>
+            <div id="excludedList"></div>
           </details>
 
           <details class="card manual-add" id="manualAdd">
@@ -1241,7 +1310,7 @@
           </div>
 
           <details class="tracklist-fold" id="tracklistFold" hidden>
-            <summary>曲一覧<span class="tf-count" id="tracklistCount"></span><span class="tf-dedupe" id="tracklistDedupe" hidden></span><span class="chev" aria-hidden="true">▾</span></summary>
+            <summary>曲一覧<span class="tf-count" id="tracklistCount"></span><span class="tf-dedupe" id="tracklistDedupe" hidden></span><span class="tf-dedupe" id="tracklistExcluded" hidden></span><span class="chev" aria-hidden="true">▾</span></summary>
             <ol class="tracklist" id="resultList"></ol>
           </details>
           <div class="notice" id="resultNotice" hidden></div>
@@ -1330,6 +1399,7 @@
     dedupe: true,
     result: [],      // mixed tracks with source info
     lastDedupeRemoved: 0,
+    lastExcludedRemoved: 0,
     resultPlayable: false
   };
   var uid = 0;
@@ -3113,6 +3183,10 @@
     var beforeDedupe = out.length;
     if(state.dedupe) out = dedupeTracks(out);
     state.lastDedupeRemoved = state.dedupe ? (beforeDedupe - out.length) : 0;
+    // 除外リストに登録された曲（動画ID）は、どのミックスにも入れない
+    var beforeExcl = out.length;
+    out = out.filter(function(t){ return !(t.videoId && isExcludedId(t.videoId)); });
+    state.lastExcludedRemoved = beforeExcl - out.length;
     state.result = out;
     refreshGroupChipOrder(); // ミックス作成後も並べ替えの反映タイミング（プルダウンの並びは「選ぶ」画面に戻ったときに変わる）
     pendingMixAutoplay = true; // このボタンのタップをきっかけに、再生画面へ移ったら先頭の曲から自動で流す
@@ -3252,6 +3326,7 @@
     var tf1 = $("tracklistFold"); if(tf1) tf1.hidden = false;
     var tc1 = $("tracklistCount"); if(tc1) tc1.textContent = "全" + state.result.length + "曲";
     var td1 = $("tracklistDedupe"); if(td1){ if(state.lastDedupeRemoved > 0){ td1.textContent = "重複 " + state.lastDedupeRemoved + "曲を除きました"; td1.hidden = false; } else { td1.textContent = ""; td1.hidden = true; } }
+    var te1 = $("tracklistExcluded"); if(te1){ if(state.lastExcludedRemoved > 0){ te1.textContent = "除外リストで " + state.lastExcludedRemoved + "曲を除きました"; te1.hidden = false; } else { te1.textContent = ""; te1.hidden = true; } }
     list.innerHTML = state.result.map(function(t,i){
       var q = encodeURIComponent((t.title + " " + (t.artist||"")).trim());
       var playable = !!t.videoId;
@@ -3266,6 +3341,7 @@
         '<span class="dur' + (trackUnknown(t) ? ' dur-unknown' : '') + '">' + (trackUnknown(t) ? "長さ不明" : fmt(t.durationSec)) + '</span>' +
         '<a class="mini-link" href="https://music.youtube.com/search?q=' + q + '" target="_blank" rel="noopener">YT Music ↗</a>' +
         '</div>' +
+        (playable ? '<span class="track-excl-overlay"><button class="track-excl-btn" type="button" data-exclude-vid="' + esc(t.videoId) + '" data-exclude-idx="' + i + '">今後この曲を入れない</button></span>' : '') +
       '</li>';
     }).join("");
     /* 曲一覧を再描画したら曲名のはみ出しを計測し直す（見えている行だけマーキー） */
@@ -3482,6 +3558,8 @@
     renderHiddenList();
     // 前回選んでいたものは、曲を読み込んで選択状態を復元する
     loadSequential(toLoad, 0, true);
+    // 共有リンクで開かれていた場合は、その組み合わせと設定を復元する（前回の選択より優先）
+    applyPendingSharedMix();
   }
   function loadSequential(list, i, silent){
     if(i >= list.length) return;
@@ -3900,6 +3978,8 @@
     setBadge(false, "ゲスト利用中");
     enterApp();
     showStatus("ログインせずに使えます。曲は「プレイリストを追加」から手で貼ってください");
+    // 共有リンクで開かれていた場合は、読み込めないプレイリストがある旨を案内する
+    applyPendingSharedMix();
   });
   function doLogout(){
     if(auth.token && window.google && google.accounts && google.accounts.oauth2){
@@ -3938,7 +4018,10 @@
   // 再生リストの曲をタップしたら、その曲から再生
   var resultListEl = $("resultList");
   if(resultListEl) resultListEl.addEventListener("click", function(e){
-    if(e.target.closest && (e.target.closest("[data-del-result]") || e.target.closest("a"))) return;
+    if(e.target.closest && (e.target.closest("[data-del-result]") || e.target.closest("[data-exclude-vid]") || e.target.closest("a"))) return;
+    if(Date.now() < suppressTrackClickUntil) return; // 長押し直後のタップは再生として扱わない
+    var liAny = e.target.closest ? e.target.closest("li[data-result-idx]") : null;
+    if(liAny && liAny.classList.contains("excl-armed")){ liAny.classList.remove("excl-armed"); return; } // 除外ボタン表示中の行へのタップは閉じるだけ
     var li = e.target.closest ? e.target.closest("[data-play-idx]") : null;
     if(!li) return;
     var rIdx = +li.getAttribute("data-play-idx");
@@ -4051,6 +4134,47 @@
   window.addEventListener("pointerup", function(){ swipeFinish(true); });
   window.addEventListener("pointercancel", function(){ swipeFinish(false); });
 
+  /* ---------- 曲一覧：長押しで「今後この曲を入れない」ボタンを出す（除外リスト登録） ----------
+     即登録にはせず、行の上にボタンを出して押して初めて登録する（プレイリストの
+     非表示と同じ作法）。動かす・離すとキャンセルし、長押し直後のタップで曲が
+     再生されてしまわないようクリックを抑止する。除外は動画IDで管理するため、
+     URLのない曲は対象にしない */
+  var suppressTrackClickUntil = 0;
+  var trackLpTimer = null, trackLpX = 0, trackLpY = 0;
+  function trackLpCancel(){ if(trackLpTimer){ clearTimeout(trackLpTimer); trackLpTimer = null; } }
+  if(resultListEl){
+    resultListEl.addEventListener("pointerdown", function(e){
+      if(e.button != null && e.button > 0) return;
+      if(e.target.closest && e.target.closest("[data-exclude-vid]")) return; // 除外ボタンの上では始めない
+      var li = e.target.closest ? e.target.closest("li[data-result-idx]") : null;
+      if(!li) return;
+      if(li.classList.contains("excl-armed")) return; // 表示中の行はタップで閉じる（クリック側で処理）
+      var idx = +li.getAttribute("data-result-idx");
+      var t = state.result[idx];
+      if(!t || !t.videoId) return;
+      trackLpX = e.clientX; trackLpY = e.clientY;
+      trackLpCancel();
+      trackLpTimer = setTimeout(function(){
+        trackLpTimer = null;
+        suppressTrackClickUntil = Date.now() + 900; // この長押しに続くクリックで曲が再生されないようにする
+        disarmExcludeOverlays();
+        li.classList.add("excl-armed");
+      }, 550);
+    });
+    resultListEl.addEventListener("pointermove", function(e){
+      if(trackLpTimer && (Math.abs(e.clientX - trackLpX) > 10 || Math.abs(e.clientY - trackLpY) > 10)) trackLpCancel();
+    });
+    resultListEl.addEventListener("pointerup", trackLpCancel);
+    resultListEl.addEventListener("pointercancel", trackLpCancel);
+    // 長押し時のブラウザ標準メニュー（コールアウト）を出さない
+    resultListEl.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+    // 除外ボタン表示中に一覧の外をタップしたらボタンを消す
+    document.addEventListener("pointerdown", function(e){
+      if(e.target.closest && e.target.closest("#resultList")) return;
+      disarmExcludeOverlays();
+    });
+  }
+
   /* ---------- カードの長押しで「非表示にする」ボタンを出す（即非表示にはしない。離す・動かすとキャンセル） ---------- */
   var suppressPlClickUntil = 0;
   var lpTimer = null, lpStartX = 0, lpStartY = 0;
@@ -4103,6 +4227,19 @@
 
   // delegation for dynamic buttons
   document.addEventListener("click", function(e){
+    var exb = e.target.closest ? e.target.closest("[data-exclude-vid]") : null;
+    if(exb){
+      var exIdx = +exb.getAttribute("data-exclude-idx");
+      var exT = state.result[exIdx];
+      if(exT && exT.videoId === exb.getAttribute("data-exclude-vid")) excludeTrack(exT, exIdx);
+      return;
+    }
+    var umx = e.target.closest ? e.target.closest("[data-use-mix]") : null;
+    if(umx){ applySavedMix(umx.getAttribute("data-use-mix")); return; }
+    var dmx = e.target.closest ? e.target.closest("[data-del-mix]") : null;
+    if(dmx){ deleteSavedMix(dmx.getAttribute("data-del-mix")); return; }
+    var uxb = e.target.closest ? e.target.closest("[data-unexclude]") : null;
+    if(uxb){ unexcludeTrack(uxb.getAttribute("data-unexclude")); return; }
     var hb = e.target.closest ? e.target.closest("[data-hide-pl]") : null;
     if(hb){
       var hTarget = null;
@@ -4715,10 +4852,308 @@
     cm.addEventListener("contextmenu", function(e){ e.preventDefault(); });
   })();
 
+  /* ---------- 曲の除外リスト（動画ID単位・端末に保存。今後どのミックスにも入らない） ---------- */
+  var LS_EXCL_KEY = "ytmixer_excluded";
+  var excludedMap = {}; // videoId -> {title, artist}
+  try{
+    var savedExcl = JSON.parse(localStorage.getItem(LS_EXCL_KEY) || "{}");
+    if(savedExcl && typeof savedExcl === "object" && !Array.isArray(savedExcl)){
+      Object.keys(savedExcl).forEach(function(k){
+        var v = savedExcl[k];
+        if(v && typeof v === "object") excludedMap[k] = { title: String(v.title || ""), artist: String(v.artist || "") };
+      });
+    }
+  }catch(e){ excludedMap = {}; }
+  function persistExcluded(){
+    try{ localStorage.setItem(LS_EXCL_KEY, JSON.stringify(excludedMap)); }catch(e){ /* 保存できなくても動作は続行 */ }
+  }
+  function isExcludedId(vid){ return !!vid && Object.prototype.hasOwnProperty.call(excludedMap, vid); }
+  // 「除外中の曲 ○件」の収納行：除外が0件のときは行自体を出さない（非表示中リストと同じ作法）
+  function renderExcludedList(){
+    var fold = $("excludedFold");
+    if(!fold) return;
+    var keys = Object.keys(excludedMap);
+    fold.hidden = keys.length === 0;
+    var c = $("excludedCount"); if(c) c.textContent = keys.length;
+    var list = $("excludedList");
+    if(!list) return;
+    list.innerHTML = keys.map(function(k){
+      var v = excludedMap[k];
+      var label = (v.title || "") + (v.artist ? " ・ " + v.artist : "");
+      return '<div class="hidden-row"><span class="hidden-name">' + esc(label || k) + '</span>' +
+        '<button class="hidden-restore-btn" type="button" data-unexclude="' + esc(k) + '">戻す</button></div>';
+    }).join("");
+  }
+  function unexcludeTrack(vid){
+    if(!isExcludedId(vid)) return;
+    delete excludedMap[vid];
+    persistExcluded();
+    renderExcludedList();
+    showStatus("除外リストから戻しました。次に作るミックスから入ります");
+  }
+  function disarmExcludeOverlays(){
+    document.querySelectorAll("#resultList li.excl-armed").forEach(function(li){ li.classList.remove("excl-armed"); });
+  }
+  // 長押しで出した「今後この曲を入れない」ボタンを押したときの登録処理。
+  // 今表示中のリストからもその場で取り除く（再生中の曲は止めない removeResultTrack の引き継ぎに任せる）
+  function excludeTrack(t, idx){
+    if(!t || !t.videoId) return;
+    excludedMap[t.videoId] = { title: t.title || "", artist: t.artist || "" };
+    persistExcluded();
+    renderExcludedList();
+    disarmExcludeOverlays();
+    if(idx >= 0 && state.result[idx] === t) removeResultTrack(idx);
+    showStatus("「" + (t.title || "") + "」を除外リストに入れました。今後のミックスには入りません");
+  }
+
+  /* ---------- ミックスの保存（選択中の組み合わせ＋ミックス設定に名前を付けて端末に保存） ---------- */
+  var LS_MIXES_KEY = "ytmixer_saved_mixes";
+  var MODE_LABELS = { append: "そのままつなげる", interleave: "交互にミックス", spread: "アーティスト均等配置", shuffle: "シャッフル" };
+  var savedMixes = []; // [{id, name, items:[{key, name}], mode, dedupe}]
+  try{
+    var savedMixesRaw = JSON.parse(localStorage.getItem(LS_MIXES_KEY) || "[]");
+    if(Array.isArray(savedMixesRaw)){
+      savedMixes = savedMixesRaw.filter(function(m){
+        return m && typeof m.id === "string" && typeof m.name === "string" && Array.isArray(m.items);
+      }).map(function(m){
+        return {
+          id: m.id, name: m.name,
+          items: m.items.filter(function(it){ return it && typeof it.key === "string"; }).map(function(it){ return { key: it.key, name: String(it.name || "") }; }),
+          mode: MODE_LABELS[m.mode] ? m.mode : "interleave",
+          dedupe: m.dedupe !== false
+        };
+      });
+    }
+  }catch(e){ savedMixes = []; }
+  function persistSavedMixes(){
+    try{ localStorage.setItem(LS_MIXES_KEY, JSON.stringify(savedMixes)); }catch(e){ /* 保存できなくても動作は続行 */ }
+  }
+  function renderSavedMixes(){
+    var c = $("savedMixCount"); if(c) c.textContent = savedMixes.length;
+    var list = $("savedMixList");
+    if(!list) return;
+    if(!savedMixes.length){
+      list.innerHTML = '<p class="hint" style="margin-top:10px">まだ保存したミックスはありません。「今の組み合わせを保存」から作れます。</p>';
+      return;
+    }
+    list.innerHTML = savedMixes.map(function(m){
+      var meta = m.items.length + "リスト ・ " + (MODE_LABELS[m.mode] || "") + " ・ 重複除去" + (m.dedupe ? "オン" : "オフ");
+      return '<div class="mix-row"><div class="mix-row-main"><span class="hidden-name">' + esc(m.name) + '</span>' +
+        '<span class="mix-row-meta">' + esc(meta) + '</span></div>' +
+        '<button class="hidden-restore-btn" type="button" data-use-mix="' + esc(m.id) + '">使う</button>' +
+        '<button class="hidden-restore-btn" type="button" data-del-mix="' + esc(m.id) + '">削除</button></div>';
+    }).join("");
+  }
+  // ミックス設定（並び順＋重複除去）を画面表示へ反映する
+  function applyMixSettingsUI(){
+    document.querySelectorAll(".seg button").forEach(function(b){
+      b.classList.toggle("sel", b.getAttribute("data-mode") === state.mode);
+    });
+    var ds = $("dedupeSwitch");
+    if(ds) ds.setAttribute("aria-checked", String(!!state.dedupe));
+  }
+  /* 保存したミックスと共有リンクで共通の復元処理：組み合わせ（プレイリストキーの集合）と
+     ミックス設定を今の状態へ反映する。対象のプレイリストは、未読み込みなら読み込みながら
+     選択し、非表示中なら表示に戻す。対象外の選択は外す（読み込み中なら読み終わっても
+     選択しない）。今の環境に無いプレイリストは名前を missingNames に集めて呼び出し側で案内する */
+  function applyCombination(items, mode, dedupe, missingNames){
+    if(MODE_LABELS[mode]) state.mode = mode;
+    if(typeof dedupe === "boolean") state.dedupe = dedupe;
+    applyMixSettingsUI();
+    persistMixSettings();
+    var wanted = {};
+    items.forEach(function(it){ wanted[it.key] = it; });
+    var toLoad = [];
+    var unhid = false;
+    state.playlists.forEach(function(p){
+      var key = plKey(p);
+      if(wanted[key]){
+        delete wanted[key];
+        if(isHidden(p)){ delete hiddenMap[key]; unhid = true; }
+        if(p.tracksLoaded === false){
+          p._deselectOnLoad = false;
+          if(!p.loading) toLoad.push(p);
+        } else {
+          p.included = true;
+        }
+      } else {
+        if(p.loading) p._deselectOnLoad = true;
+        else if(p.included) p.included = false;
+      }
+    });
+    Object.keys(wanted).forEach(function(k){ missingNames.push(wanted[k].name || "プレイリスト"); });
+    if(unhid){ persistHidden(); renderHiddenList(); }
+    persistSelection();
+    renderPlaylists();
+    if(toLoad.length) loadSequential(toLoad, 0, true);
+  }
+  function applySavedMix(id){
+    var m = null;
+    savedMixes.forEach(function(x){ if(x.id === id) m = x; });
+    if(!m) return;
+    var missing = [];
+    applyCombination(m.items, m.mode, m.dedupe, missing);
+    if(missing.length) showStatus("「" + m.name + "」を復元しました（読み込めなかったプレイリスト：" + missing.join("、") + "）");
+    else showStatus("「" + m.name + "」を復元しました");
+  }
+  function deleteSavedMix(id){
+    savedMixes = savedMixes.filter(function(x){ return x.id !== id; });
+    persistSavedMixes();
+    renderSavedMixes();
+  }
+  function saveCurrentMix(){
+    var items = [];
+    state.playlists.forEach(function(p){
+      if(p.included) items.push({ key: plKey(p), name: p.name });
+    });
+    if(!items.length){ showStatus("先にプレイリストを選んでください"); return; }
+    var nameEl = $("saveMixName");
+    var name = nameEl ? nameEl.value.trim() : "";
+    if(!name) name = "ミックス" + (savedMixes.length + 1);
+    savedMixes.unshift({ id: "m" + Date.now().toString(36) + nextId(), name: name, items: items, mode: state.mode, dedupe: !!state.dedupe });
+    persistSavedMixes();
+    renderSavedMixes();
+    var f = $("saveMixForm"); if(f) f.hidden = true;
+    showStatus("「" + name + "」を保存しました");
+  }
+  var saveMixBtn = $("saveMixBtn");
+  if(saveMixBtn) saveMixBtn.addEventListener("click", function(){
+    var anySelected = state.playlists.some(function(p){ return p.included; });
+    if(!anySelected){ showStatus("先にプレイリストを選んでください"); return; }
+    var f = $("saveMixForm");
+    if(!f) return;
+    var open = f.hidden;
+    f.hidden = !open;
+    if(open){
+      var inp = $("saveMixName");
+      if(inp){ inp.value = "ミックス" + (savedMixes.length + 1); inp.focus(); try{ inp.select(); }catch(e){} }
+    }
+  });
+  var saveMixConfirm = $("saveMixConfirm");
+  if(saveMixConfirm) saveMixConfirm.addEventListener("click", saveCurrentMix);
+  var saveMixCancel = $("saveMixCancel");
+  if(saveMixCancel) saveMixCancel.addEventListener("click", function(){ var f = $("saveMixForm"); if(f) f.hidden = true; });
+  var saveMixNameEl = $("saveMixName");
+  if(saveMixNameEl) saveMixNameEl.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); saveCurrentMix(); } });
+
+  /* ---------- 組み合わせの共有リンク（プレイリストID＋ミックス設定をURLに埋め込む） ----------
+     リンクの土台は公開先（GitHub Pages）のURL。手動追加のリストは相手の環境に
+     存在しないためリンクには含めない（生成時にその旨を案内する）。
+     開いた側は、ログインしてプレイリスト一覧が読み込まれたタイミングで復元する */
+  var SHARE_BASE_URL = "https://mana-kitahara.github.io/Playlist/";
+  function buildShareUrl(){
+    var items = [];
+    var manualCount = 0;
+    state.playlists.forEach(function(p){
+      if(!p.included) return;
+      if(p.ytId) items.push({ id: p.ytId, name: p.name });
+      else manualCount++;
+    });
+    if(!items.length) return { url: "", manualCount: manualCount };
+    var payload = { v: 1, items: items, mode: state.mode, dedupe: !!state.dedupe };
+    var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+    return { url: SHARE_BASE_URL + "#mix=" + b64, manualCount: manualCount };
+  }
+  var pendingSharedMix = null;
+  (function parseSharedHash(){
+    try{
+      var m = (window.location.hash || "").match(/[#&]mix=([A-Za-z0-9_-]+)/);
+      if(!m) return;
+      var b64 = m[1].replace(/-/g, "+").replace(/_/g, "/");
+      while(b64.length % 4) b64 += "=";
+      var data = JSON.parse(decodeURIComponent(escape(atob(b64))));
+      if(data && Array.isArray(data.items) && data.items.length){
+        var items = data.items.filter(function(it){ return it && typeof it.id === "string"; }).map(function(it){ return { key: it.id, name: String(it.name || "") }; });
+        if(items.length) pendingSharedMix = { items: items, mode: data.mode, dedupe: data.dedupe };
+      }
+    }catch(e){ pendingSharedMix = null; }
+  })();
+  function applyPendingSharedMix(){
+    if(!pendingSharedMix) return;
+    var data = pendingSharedMix;
+    pendingSharedMix = null; // 一度だけ復元する（再読み込み時の再適用はしない）
+    var missing = [];
+    applyCombination(data.items, data.mode, data.dedupe, missing);
+    if(missing.length) showStatus("共有された組み合わせのうち、読み込めなかったプレイリスト：" + missing.join("、"));
+    else showStatus("共有された組み合わせを復元しました");
+  }
+  var shareMixBtn = $("shareMixBtn");
+  if(shareMixBtn) shareMixBtn.addEventListener("click", function(){
+    var built = buildShareUrl();
+    var form = $("shareLinkForm");
+    if(!built.url){
+      if(form) form.hidden = true;
+      showStatus("共有できるプレイリストが選ばれていません（YouTubeのプレイリストを選んでください）");
+      return;
+    }
+    var inp = $("shareLinkInput");
+    if(inp) inp.value = built.url;
+    if(form) form.hidden = false;
+    if(built.manualCount > 0) showStatus("手動追加のリスト（" + built.manualCount + "件）はリンクに含まれません");
+  });
+  var shareCopyBtn = $("shareCopyBtn");
+  if(shareCopyBtn) shareCopyBtn.addEventListener("click", function(){
+    var inp = $("shareLinkInput");
+    var url = inp ? inp.value : "";
+    if(!url) return;
+    function fallbackCopy(){
+      if(inp){ inp.focus(); try{ inp.select(); }catch(e){} }
+      showStatus("リンクを表示しました。選ばれている文字をコピーしてください");
+    }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(url).then(function(){ showStatus("共有リンクをコピーしました"); }, fallbackCopy);
+    } else fallbackCopy();
+  });
+
+  /* ---------- スリープタイマー（設定パネルで選んだ時間が来たら再生を一時停止する） ---------- */
+  var sleepState = { minutes: 0, deadline: 0, timer: null };
+  function fmtSleepLeft(ms){
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+  }
+  function renderSleepLeft(){
+    var el = $("sleepLeft");
+    if(!el) return;
+    if(sleepState.minutes > 0){
+      el.hidden = false;
+      el.textContent = "あと " + fmtSleepLeft(sleepState.deadline - Date.now()) + " で再生を止めます";
+    } else {
+      el.hidden = true;
+      el.textContent = "";
+    }
+  }
+  function setSleepTimer(min){
+    sleepState.minutes = min;
+    if(sleepState.timer){ clearInterval(sleepState.timer); sleepState.timer = null; }
+    document.querySelectorAll(".sleep-btn").forEach(function(b){
+      b.setAttribute("aria-checked", String((+b.getAttribute("data-sleep") || 0) === min));
+    });
+    if(min > 0){
+      sleepState.deadline = Date.now() + min * 60000;
+      sleepState.timer = setInterval(function(){
+        if(Date.now() >= sleepState.deadline){
+          setSleepTimer(0);
+          // タイマーで止めた場合は、アプリに戻ったときの自動再開の対象にしない
+          bgUserPaused = true; bgResumeWanted = false;
+          if(ytPlayer && ytPlayerReady){ try{ ytPlayer.pauseVideo(); }catch(e){} }
+          showStatus("スリープタイマーで再生を止めました");
+          return;
+        }
+        renderSleepLeft();
+      }, 500);
+    }
+    renderSleepLeft();
+  }
+  document.querySelectorAll(".sleep-btn").forEach(function(b){
+    b.addEventListener("click", function(){ setSleepTimer(+b.getAttribute("data-sleep") || 0); });
+  });
+
   syncLoopBtn();
   refreshGroupChipOrder(); // 初回表示も、保存済みの重み順でプルダウンを並べる
   renderPlaylists();
   renderHiddenList();
+  renderSavedMixes();
+  renderExcludedList();
   renderResult();
 })();
     </script>
