@@ -2934,14 +2934,27 @@
   }
 
   /* ---------- rendering: playlists ---------- */
-  // プレイリストごとの合計秒数・長さ不明数をキャッシュする（選択のたびに全曲を走査しない）
+  // 除外リストの変更世代（除外／解除のたびに進める。plTotals のキャッシュ判定に使う）
+  var excludedRevision = 0;
+  // 曲が除外リストに入っているか（除外リスト本体は後方で定義されるため、未初期化でも落ちないよう安全に判定する）
+  function trackIsExcluded(t){
+    if(!t || !t.videoId) return false;
+    try{
+      return typeof excludedMap !== "undefined" && !!excludedMap && Object.prototype.hasOwnProperty.call(excludedMap, t.videoId);
+    }catch(e){ return false; }
+  }
+  // プレイリストごとの合計秒数・長さ不明数・曲数をキャッシュする（選択のたびに全曲を走査しない）
+  // 除外リストに入っている曲は数えない（再生画面の曲数・合計と一致させるため）
   function plTotals(pl){
     var tracks = pl.tracks || [];
-    if(pl._totalsCache && pl._totalsRef === tracks && pl._totalsLen === tracks.length) return pl._totalsCache;
-    var sec = 0, unknown = 0;
-    for(var i = 0; i < tracks.length; i++){ sec += trackSec(tracks[i]); if(trackUnknown(tracks[i])) unknown++; }
-    var c = { sec: sec, unknown: unknown };
-    pl._totalsCache = c; pl._totalsRef = tracks; pl._totalsLen = tracks.length;
+    if(pl._totalsCache && pl._totalsRef === tracks && pl._totalsLen === tracks.length && pl._totalsExclRev === excludedRevision) return pl._totalsCache;
+    var sec = 0, unknown = 0, count = 0;
+    for(var i = 0; i < tracks.length; i++){
+      if(trackIsExcluded(tracks[i])) continue;
+      count++; sec += trackSec(tracks[i]); if(trackUnknown(tracks[i])) unknown++;
+    }
+    var c = { sec: sec, unknown: unknown, count: count };
+    pl._totalsCache = c; pl._totalsRef = tracks; pl._totalsLen = tracks.length; pl._totalsExclRev = excludedRevision;
     return c;
   }
   function plThumbUrl(pl){
@@ -3080,7 +3093,8 @@
   function selectedPlaylists(){ return state.playlists.filter(function(p){ return p.included && p.tracksLoaded !== false && p.tracks.length; }); }
   function renderStats(){
     var sel = selectedPlaylists();
-    var tracks = sel.reduce(function(a,p){return a+p.tracks.length;},0);
+    // 曲数・合計とも除外リストの曲を除いた数（plTotals が除外分を差し引く）で、再生画面と一致させる
+    var tracks = sel.reduce(function(a,p){return a+plTotals(p).count;},0);
     var sec = sel.reduce(function(a,p){return a+plTotals(p).sec;},0);
     var unknown = sel.reduce(function(a,p){return a+plTotals(p).unknown;},0);
     // 統計は次へボタンの中（両ボタン分）に表示する
@@ -4867,7 +4881,7 @@
   function persistExcluded(){
     try{ localStorage.setItem(LS_EXCL_KEY, JSON.stringify(excludedMap)); }catch(e){ /* 保存できなくても動作は続行 */ }
   }
-  function isExcludedId(vid){ return !!vid && Object.prototype.hasOwnProperty.call(excludedMap, vid); }
+  function isExcludedId(vid){ return !!vid && typeof excludedMap !== "undefined" && !!excludedMap && Object.prototype.hasOwnProperty.call(excludedMap, vid); }
   // 「除外中の曲 ○件」の収納行：除外が0件のときは行自体を出さない（非表示中リストと同じ作法）
   function renderExcludedList(){
     var fold = $("excludedFold");
@@ -4888,7 +4902,9 @@
     if(!isExcludedId(vid)) return;
     delete excludedMap[vid];
     persistExcluded();
+    excludedRevision++;
     renderExcludedList();
+    renderStats();
     showStatus("除外リストから戻しました。次に作るミックスから入ります");
   }
   function disarmExcludeOverlays(){
@@ -4900,7 +4916,9 @@
     if(!t || !t.videoId) return;
     excludedMap[t.videoId] = { title: t.title || "", artist: t.artist || "" };
     persistExcluded();
+    excludedRevision++;
     renderExcludedList();
+    renderStats();
     disarmExcludeOverlays();
     if(idx >= 0 && state.result[idx] === t) removeResultTrack(idx);
     showStatus("「" + (t.title || "") + "」を除外リストに入れました。今後のミックスには入りません");
@@ -4997,9 +5015,13 @@
     else showStatus("「" + m.name + "」を復元しました");
   }
   function deleteSavedMix(id){
+    var target = null;
+    savedMixes.forEach(function(x){ if(x.id === id) target = x; });
+    if(!target) return;
     savedMixes = savedMixes.filter(function(x){ return x.id !== id; });
     persistSavedMixes();
     renderSavedMixes();
+    showStatus("『" + target.name + "』を削除しました");
   }
   function saveCurrentMix(){
     var items = [];
