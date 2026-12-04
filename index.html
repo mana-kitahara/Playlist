@@ -1162,6 +1162,12 @@
             <div class="group-bar" id="groupBar" hidden>
               <div class="group-picker">
                 <select id="groupSelect" aria-label="フォルダで絞り込み"></select>
+                <select id="sortSelect" aria-label="並び替え">
+                  <option value="default">デフォルト（YouTubeの順）</option>
+                  <option value="name">五十音順</option>
+                  <option value="countDesc">曲数が多い順</option>
+                  <option value="countAsc">曲数が少ない順</option>
+                </select>
                 <button class="group-new-btn" type="button" id="groupNewBtn" data-gnew="1">＋新規</button>
               </div>
               <div class="group-manage" id="groupManage" hidden>
@@ -2573,14 +2579,42 @@
     groupChipOrder = ids;
   }
   function nonHiddenPlaylists(){ return state.playlists.filter(function(p){ return !isHidden(p); }); }
-  // グリッドに表示するもの：非表示を除き、選択中のフォルダで絞り込む（選択状態そのものは全体で保持される）
+  /* ---------- プレイリストの並び替え（選んだ並び順だけを端末に保存して次回も引き継ぐ。
+     並べ替えは表示用にだけ効かせ、state.playlists 自体の順番（YouTubeの順）は動かさない） ---------- */
+  var LS_SORT_KEY = "ytmixer_sort";
+  var SORT_MODES = ["default", "name", "countDesc", "countAsc"];
+  var plSortMode = "default";
+  try{
+    var savedSort = localStorage.getItem(LS_SORT_KEY);
+    if(SORT_MODES.indexOf(savedSort) >= 0) plSortMode = savedSort;
+  }catch(e){ /* 保存が読めなくてもデフォルト順で動作は続行 */ }
+  function persistSort(){
+    try{ localStorage.setItem(LS_SORT_KEY, plSortMode); }catch(e){ /* 保存できなくても動作は続行 */ }
+  }
+  // カードに表示されている曲数（読み込み前はAPIの曲数、読み込み後は実曲数）
+  function playlistCardCount(pl){ return pl.tracksLoaded !== false ? pl.tracks.length : (pl.count || 0); }
+  // 絞り込み済みの配列を、選ばれている並び順で並べ替える（同点は元の順を維持する安定ソート）
+  function sortShownPlaylists(list){
+    if(plSortMode === "name"){
+      return list.sort(function(a, b){ return String(a.name || "").localeCompare(String(b.name || ""), "ja"); });
+    }
+    if(plSortMode === "countDesc"){
+      return list.sort(function(a, b){ return playlistCardCount(b) - playlistCardCount(a); });
+    }
+    if(plSortMode === "countAsc"){
+      return list.sort(function(a, b){ return playlistCardCount(a) - playlistCardCount(b); });
+    }
+    return list; // default：YouTubeの順のまま
+  }
+  // グリッドに表示するもの：非表示を除き、選択中のフォルダで絞り込み、選ばれている並び順で並べる（選択状態そのものは全体で保持される）
   function shownPlaylists(){
-    return state.playlists.filter(function(p){
+    var list = state.playlists.filter(function(p){
       if(isHidden(p)) return false;
       if(activeGroupFilter === "all") return true;
       var g = playlistGroupId(p);
       return activeGroupFilter === "none" ? g === null : g === activeGroupFilter;
     });
+    return sortShownPlaylists(list);
   }
   function renderGroupBar(){
     var bar = $("groupBar");
@@ -2602,6 +2636,9 @@
       if(selEl.value !== activeGroupFilter) selEl.value = activeGroupFilter;
       if(selEl.value !== activeGroupFilter){ activeGroupFilter = "all"; selEl.value = "all"; }
     }
+    // 並び替えプルダウンは保存済みの選択をそのまま反映する（ここでは値を変えない）
+    var sortEl = $("sortSelect");
+    if(sortEl && sortEl.value !== plSortMode) sortEl.value = plSortMode;
     // フォルダを選んでいる間だけ、その下に管理行を出す（左：フォルダを編集／右端：フォルダ内を全選択。名前変更フォーム表示中は隠す）
     var manage = $("groupManage");
     if(manage){
@@ -2707,6 +2744,12 @@
       closeAssignPanel();
       closeGroupForms();
       renderGroupBar();
+      renderPlaylists();
+    });
+    var sortSel = $("sortSelect");
+    if(sortSel) sortSel.addEventListener("change", function(){
+      plSortMode = SORT_MODES.indexOf(sortSel.value) >= 0 ? sortSel.value : "default";
+      persistSort();
       renderPlaylists();
     });
     bar.addEventListener("click", function(e){
