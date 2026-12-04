@@ -154,9 +154,6 @@
       .gate-card{padding:22px 20px;margin-bottom:14px}
       .gate-card h2{font-size:20px;margin:0 0 10px;line-height:1.4}
       .gate-login-btn{width:100%;min-height:56px;font-size:16px;margin-top:14px;border-radius:11px}
-      .gate-or{display:flex;align-items:center;gap:12px;margin:20px 0 12px;color:var(--muted);font-size:12px}
-      .gate-or::before,.gate-or::after{content:"";flex:1;border-top:1px solid var(--line)}
-      .guest-btn{width:100%}
 
       /* ---------- Header（最小限に圧縮） ---------- */
       .hero{padding:12px 0 2px}
@@ -331,13 +328,6 @@
       .pl-thumb{width:100%;height:100%;border-radius:9px;object-fit:cover;display:block;background:var(--surface-2)}
       .pl-thumb-ph{display:flex;align-items:center;justify-content:center;background:var(--surface-2);color:var(--muted);font-size:34px}
       .pl-thumb-wrap .pl-check{position:absolute;right:5px;bottom:5px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
-      .pl-del-overlay{
-        position:absolute;top:6px;left:6px;right:auto;width:44px;height:44px;min-height:44px;border-radius:10px;
-        border:1.5px solid rgba(255,255,255,.95);background:rgba(20,20,20,.82);color:#fff;cursor:pointer;font-size:19px;font-weight:900;line-height:1;
-        display:flex;align-items:center;justify-content:center;padding:0;z-index:2;
-        box-shadow:0 2px 8px rgba(0,0,0,.35);
-      }
-      .pl-del-overlay:active{background:var(--red)}
       .pl-stats{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:2px}
       .pl-stat{font-size:12px;color:var(--muted)}
       .pl-stat b{font-family:"Archivo",sans-serif;font-size:19px;font-weight:800;color:var(--ink);margin-right:2px}
@@ -657,22 +647,6 @@
       }
       .no-play-box .np-title{font-size:19px;font-weight:900;line-height:1.45;margin:0 0 8px}
       .no-play-box .np-reason{font-size:14px;color:var(--ink-2);line-height:1.65;margin:0}
-      /* 手動追加アコーディオン */
-      .manual-add{padding:0;overflow:hidden}
-      .manual-add>summary{
-        cursor:pointer;list-style:none;display:flex;align-items:center;gap:9px;
-        padding:16px 18px;font-weight:900;font-size:17px;min-height:56px;
-      }
-      .manual-add>summary::-webkit-details-marker{display:none}
-      .manual-add>summary .dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex:none}
-      .manual-add>summary .ma-note{font-size:12px;font-weight:700;color:var(--muted)}
-      .manual-add>summary .chev{margin-left:auto;flex:none;width:30px;height:30px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted);transition:transform .18s ease}
-      .manual-add[open ]>summary .chev{transform:rotate(180deg)}
-      .manual-add .ma-body{padding:0 18px 18px}
-      .manual-add .ma-body .sub{margin:0 0 14px;font-size:13px;color:var(--muted)}
-      /* 手動追加の書き方：1形式だけを目立たせて示す例のボックス */
-      .ma-example{background:var(--red-soft);border-radius:var(--radius-sm);padding:10px 13px;font-size:13px;line-height:1.65;margin:0 0 10px}
-      .ma-example code{background:var(--surface);border:1px solid var(--line);border-radius:5px;padding:1px 7px;font-size:12.5px;font-weight:700}
       .btn.danger{background:var(--red);border-color:var(--red);color:var(--on-accent)}
       /* 無効化されたスイッチ行 */
       .switch-row.is-disabled .txt{opacity:.55}
@@ -1049,9 +1023,6 @@
             <svg width="19" height="19" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="#fff"/><path d="M10 8.5v7l6-3.5-6-3.5z" fill="#e62117"/></svg>
             YouTubeアカウントでログイン
           </button>
-
-          <div class="gate-or">または</div>
-          <button class="btn ghost guest-btn" id="guestBtn" type="button">ログインせずに使う</button>
         </div>
       </section>
 
@@ -1219,25 +1190,6 @@
             <div id="excludedList"></div>
           </details>
 
-          <details class="card manual-add" id="manualAdd">
-            <summary id="addH"><span class="dot"></span>プレイリストを手動で追加<span class="ma-note">タップで開く</span><span class="chev" aria-hidden="true">▾</span></summary>
-            <div class="ma-body">
-            <p class="sub">手動で作ったリストも、上の一覧に並んで同じように選べます。1行に1曲。YouTube / YouTube Music のURLを貼ると動画IDを自動で読み取ります。</p>
-
-            <label class="f" for="plName">プレイリスト名</label>
-            <input type="text" id="plName" placeholder="例：米津玄師だけ / 夜ドライブ / 上げたいとき" autocomplete="off" />
-
-            <label class="f" for="plTracks">曲リスト</label>
-            <p class="ma-example"><b>1行に1曲</b>ずつ書きます（2行書けば2曲になります）。書き方はこれだけ：<code>曲名 - アーティスト名 (再生時間)</code><br>1曲目）<code>Lemon - 米津玄師 (4:16)</code><br>2曲目）<code>Pretender - Official髭男dism (5:25)</code></p>
-            <textarea id="plTracks" placeholder="Lemon - 米津玄師 (4:16)&#10;Pretender - Official髭男dism (5:25)"></textarea>
-            <p class="hint">再生時間は省略できます（分からない曲は「長さ不明」になり、合計時間には入りません）。URLだけの行でもOKで、曲名は自動で取得します。プレイリストのURL（<code>youtube.com/playlist?list=…</code>）を貼ると、ログイン中ならそのリストごと追加されます。</p>
-
-            <div class="btn-row">
-              <button class="btn primary" id="addPlaylistBtn" type="button">＋ このリストを追加</button>
-            </div>
-            <p class="hint">※ ログインしていない場合の手動追加です。追加したリストは上の一覧に表示されます。</p>
-            </div>
-          </details>
           <div class="bottom-spacer" aria-hidden="true"></div>
         </div>
       </div>
@@ -2533,7 +2485,7 @@
     groupsState.list.push(g);
     persistGroups();
     closeGroupForms();
-    activeGroupFilter = g.id; // 作ったフォルダをそのまま開く（振り分け先としてすぐ使える）
+    // 絞り込みは切り替えない：新しいフォルダはプルダウンの選択肢に増えるだけにする
     renderGroupBar();
     renderPlaylists();
   }
@@ -2900,53 +2852,6 @@
     setTimeout(function(){ URL.revokeObjectURL(url); }, 800);
   }
 
-  /* ---------- parsing ---------- */
-  function extractVideoId(text){
-    if(!text) return null;
-    var m = text.match(/[?&]v=([A-Za-z0-9_-]{11})/) ||
-            text.match(/youtu\.be\/([A-Za-z0-9_-]{11})/) ||
-            text.match(/shorts\/([A-Za-z0-9_-]{11})/) ||
-            text.match(/^([A-Za-z0-9_-]{11})$/);
-    return m ? m[1] : null;
-  }
-  function parseDurationToken(str){
-    // "(4:16)" or "4:16" or "1:02:30"
-    var m = str.match(/\(?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s*\)?/);
-    if(!m) return null;
-    if(m[3]!==undefined) return (+m[1])*3600 + (+m[2])*60 + (+m[3]);
-    return (+m[1])*60 + (+m[2]);
-  }
-  function parseLine(line){
-    line = line.trim();
-    if(!line) return null;
-    var videoId = extractVideoId(line);
-    var rest = line
-      .replace(/https?:\/\/\S+/g," ")
-      .replace(/^\s*(?:[-•*]|\d+[.)、])\s*/,"")
-      .trim();
-    var durationSec = null;
-    var dm = rest.match(/\(\s*\d{1,2}:\d{2}(?::\d{2})?\s*\)/);
-    if(dm){ durationSec = parseDurationToken(dm[0]); rest = rest.replace(dm[0]," ").trim(); }
-
-    var title = "", artist = "";
-    if(rest.indexOf("|")>-1){
-      var parts = rest.split("|").map(function(s){return s.trim();}).filter(Boolean);
-      title = parts[0]||""; artist = parts[1]||"";
-      if(!durationSec && parts[2]) durationSec = parseDurationToken(parts[2]);
-    } else if(rest.indexOf(" - ")>-1){
-      var idx = rest.indexOf(" - ");
-      title = rest.slice(0,idx).trim(); artist = rest.slice(idx+3).trim();
-    } else {
-      title = rest;
-    }
-    if(!title && videoId) title = "動画 " + videoId;
-    if(!title) return null;
-    return { title:title, artist:artist, videoId:videoId, durationSec:durationSec };
-  }
-  function parseTracks(text){
-    return text.split(/\r?\n/).map(parseLine).filter(Boolean);
-  }
-
   /* ---------- rendering: playlists ---------- */
   // 除外リストの変更世代（除外／解除のたびに進める。plTotals のキャッシュ判定に使う）
   var excludedRevision = 0;
@@ -3075,7 +2980,7 @@
     var box = $("playlistList");
     var visible = visiblePlaylists();
     if(!state.playlists.length){
-      box.innerHTML = '<div class="empty"><b>まだプレイリストがありません</b>ログインするとあなたのプレイリストがここに並びます。<br>下の「プレイリストを手動で追加」から手で追加もできます。</div>';
+      box.innerHTML = '<div class="empty"><b>まだプレイリストがありません</b>ログインするとあなたのプレイリストがここに並びます。カードをタップして選んでください。</div>';
     } else if(!nonHiddenPlaylists().length){
       box.innerHTML = '<div class="empty"><b>表示できるプレイリストがありません</b>すべて非表示中です。下の「非表示中」から戻せます。</div>';
     } else if(!visible.length){
@@ -3093,7 +2998,6 @@
         var countHtml = '<div class="pl-stats"><span class="pl-stat"><b>' + count + '</b><small>曲</small></span></div>';
         return '<article class="pl-card ' + (pl.included ? "on" : "off") + (pl.loading ? " loading" : "") + (hideArmedId === pl.id ? " hide-armed" : "") + '" data-toggle-pl="' + pl.id + '" role="button" tabindex="0" aria-pressed="' + (pl.included ? "true" : "false") + '"' + (pl.loading ? ' aria-busy="true"' : '') + ' title="タップで選択／解除" aria-label="' + esc(pl.name) + (pl.loading ? "（読み込み中）" : (pl.included ? "（選択中）" : "（未選択）")) + '">' +
           '<span class="pl-thumb-wrap">' + thumbHtml +
-            (pl.ytId ? '' : '<button class="pl-del-overlay" type="button" data-del-pl="' + pl.id + '" aria-label="' + esc(pl.name) + 'を削除">✕</button>') +
             '<span class="pl-check" aria-hidden="true">' + (pl.included ? "✓" : "") + '</span></span>' +
           '<div class="pl-meta"><div class="pl-name">' + esc(pl.name) + '</div>' + countHtml + '</div>' +
           '<span class="pl-loading-overlay" aria-hidden="true"><span class="pl-loading-spinner"></span><span class="pl-loading-label">読み込み中…</span></span>' +
@@ -3713,138 +3617,6 @@
   }
 
   /* ---------- events ---------- */
-  /* ---------- 手動追加：プレイリストURLの取り込み ---------- */
-  // 動画URL（v= や youtu.be）に付いた list= は動画として扱い、プレイリスト単体のURLだけを取り出す
-  function extractPlaylistId(line){
-    if(!line) return null;
-    if(extractVideoId(line)) return null;
-    var m = line.match(/[?&]list=([A-Za-z0-9_-]{8,})/);
-    return m ? m[1] : null;
-  }
-  function importPlaylistByUrl(listId, nameOverride){
-    if(!auth.token){
-      showStatus("プレイリストのURLは、YouTubeにログインすると読み込めます。ログインするか、曲のURLを1行ずつ貼ってください");
-      return;
-    }
-    var existing = null;
-    state.playlists.forEach(function(p){ if(p.ytId === listId) existing = p; });
-    if(existing){
-      // 非表示中だったものをURLで追加し直した場合は、表示に戻す
-      if(isHidden(existing)) unhidePlaylist(plKey(existing));
-      $("plName").value = ""; $("plTracks").value = "";
-      if(existing.tracksLoaded === false && !existing.loading){ existing._countOnLoad = true; burstForPlaylist(existing); loadPlaylistTracks(existing); }
-      else if(!existing.included){
-        existing.included = true; bumpFolderWeight(existing); persistSelection();
-        if(!updatePlaylistCard(existing)) renderPlaylists();
-        burstForPlaylist(existing);
-      }
-      else showStatus("「" + existing.name + "」はすでに一覧にあります");
-      return;
-    }
-    showStatus("プレイリストを読み込んでいます…");
-    apiFetch("playlists?part=snippet,contentDetails&id=" + encodeURIComponent(listId)).then(function(data){
-      var it = data && data.items && data.items[0];
-      if(!it) throw new Error("notfound");
-      var title = nameOverride || (it.snippet && it.snippet.title) || "プレイリスト";
-      var thumb = (function(th){ if(!th) return ""; var t = th.medium || th.high || th.default; return t ? t.url : ""; })(it.snippet && it.snippet.thumbnails);
-      var entry = {
-        id: nextId(), name: title, key: listId, ytId: listId, thumb: thumb,
-        count: (it.contentDetails && it.contentDetails.itemCount) || 0,
-        tracks: [], tracksLoaded: false, loading: false,
-        included: restoredIncluded(listId, true), color: ACCENT_COLOR
-      };
-      state.playlists.push(entry);
-      renderPlaylists();
-      $("plName").value = ""; $("plTracks").value = "";
-      burstForPlaylist(entry);
-      loadPlaylistTracks(entry, null, false);
-    }).catch(function(){
-      showStatus("そのプレイリストを読み込めませんでした。URLや公開設定を確認してください");
-    });
-  }
-  /* ---------- URLを含む行の曲名・アーティスト名を oEmbed の正式なものにそろえる（APIキー不要） ---------- */
-  var oembedCache = {};
-  function fetchVideoMeta(videoId){
-    if(oembedCache[videoId]) return oembedCache[videoId];
-    var p = fetch("https://www.youtube.com/oembed?url=" + encodeURIComponent("https://www.youtube.com/watch?v=" + videoId) + "&format=json")
-      .then(function(r){ if(!r.ok) throw new Error("oembed"); return r.json(); })
-      .then(function(d){ return (d && d.title) ? { title: d.title, artist: d.author_name || "" } : null; })
-      .catch(function(){ return null; });
-    oembedCache[videoId] = p;
-    return p;
-  }
-  function enrichVideoTitles(pl){
-    // URLを含む行は、手入力の曲名・アーティスト名より oEmbed の正式な曲名を優先する
-    // （「アーティスト - 曲名」の順で書いてしまっても、再生画面で表示が逆にならないようにするため）
-    var targets = pl.tracks.filter(function(t){ return t.videoId; });
-    if(!targets.length) return;
-    var prevTitles = {};
-    targets.forEach(function(t){ prevTitles[t.videoId] = t.title; });
-    Promise.all(targets.map(function(t){ return fetchVideoMeta(t.videoId); })).then(function(metas){
-      var changed = false;
-      var byId = {};
-      targets.forEach(function(t, i){
-        byId[t.videoId] = t;
-        var m = metas[i];
-        if(m && m.title){
-          if(t.title !== m.title){ t.title = m.title; changed = true; }
-          if(m.artist && t.artist !== m.artist){ t.artist = m.artist; changed = true; }
-        }
-      });
-      if(!changed) return;
-      // ミックス結果にも同じ動画があれば、表示名をそろえる（このリストから入った曲＝書き換え前の曲名のままのものだけを対象にする）
-      state.result.forEach(function(rt, ri){
-        if(!rt.videoId) return;
-        var src = byId[rt.videoId];
-        if(!src) return;
-        if(rt.title !== prevTitles[rt.videoId]) return;
-        rt.title = src.title; if(src.artist) rt.artist = src.artist;
-        var li = document.querySelector('#resultList li[data-result-idx="' + ri + '"]');
-        if(li){
-          var inner = li.querySelector(".tl-title-inner"); if(inner) inner.textContent = rt.title;
-          var artistEl = li.querySelector(".artist");
-          if(artistEl) artistEl.innerHTML = (rt.artist ? esc(rt.artist) + " ・ " : "") + '<span class="src">' + esc(rt.source) + '</span>';
-        }
-      });
-      renderPlaylists();
-      if(state.resultPlayable) updatePlayerUI();
-      setupTrackMarquees();
-    });
-  }
-  function addManualPlaylist(name, tracks){
-    if(!name) name = "プレイリスト " + (state.playlists.length + 1);
-    applyKnownDurations(tracks); // 以前に再生して実測できた長さがあれば、最初から合計に反映する
-    var newKey = "name:" + name;
-    // 同じ名前で非表示中だったものがあれば、新しく追加するので表示に戻す
-    if(isHiddenKey(newKey)){ delete hiddenMap[newKey]; persistHidden(); renderHiddenList(); }
-    var entry = {
-      id: nextId(), name: name, key: newKey, included: restoredIncluded(newKey, true), tracksLoaded: true,
-      color: ACCENT_COLOR, tracks: tracks
-    };
-    state.playlists.push(entry);
-    $("plName").value = ""; $("plTracks").value = "";
-    persistSelection();
-    renderPlaylists();
-    showStatus("「" + name + "」を追加しました（" + tracks.length + " 曲）");
-    enrichVideoTitles(entry);
-  }
-
-  $("addPlaylistBtn").addEventListener("click", function(){
-    var name = $("plName").value.trim();
-    var raw = $("plTracks").value;
-    var listId = null;
-    raw.split(/\r?\n/).forEach(function(l){ if(!listId) listId = extractPlaylistId(l); });
-    var tracks = parseTracks(raw);
-    if(listId){
-      // プレイリストURL：ログイン中ならそのリストごと読み込む。曲の行もあれば手動リストとして追加する
-      if(tracks.length) addManualPlaylist(name, tracks);
-      importPlaylistByUrl(listId, tracks.length ? "" : name);
-      return;
-    }
-    if(!tracks.length){ showStatus("曲を1曲以上入力してください（URLだけでもOK）"); return; }
-    addManualPlaylist(name, tracks);
-  });
-
   /* 全選択：表示中（フォルダで絞り込んだ後）のものをまとめて選ぶ（非表示中のものは対象にしない。未読み込みのYouTubeリストは曲を読み込みながら） */
   function selectAllShown(){
     var rest = shownPlaylists().filter(function(p){ return !p.included; });
@@ -4002,19 +3774,12 @@
   });
   $("settingsReloadBtn").addEventListener("click", function(){ ensureToken(READ_SCOPE, loadMyPlaylists); });
   $("gateLoginBtn").addEventListener("click", function(){ startLogin(); });
-  $("guestBtn").addEventListener("click", function(){
-    setBadge(false, "ゲスト利用中");
-    enterApp();
-    showStatus("ログインせずに使えます。曲は「プレイリストを追加」から手で貼ってください");
-    // 共有リンクで開かれていた場合は、読み込めないプレイリストがある旨を案内する
-    applyPendingSharedMix();
-  });
   function doLogout(){
     if(auth.token && window.google && google.accounts && google.accounts.oauth2){
       google.accounts.oauth2.revoke(auth.token, function(){});
     }
     auth.token = null; auth.scope = ""; auth.myPlaylists = []; auth.importedIds = {}; auth.channelTitle = "";
-    state.playlists = state.playlists.filter(function(p){ return !p.ytId; });
+    state.playlists = [];
     state.result = [];
     setBadge(false, "未ログイン");
     $("ytListWrap").innerHTML = "";
@@ -4031,17 +3796,6 @@
     } else { showStatus("このブラウザではコピーに対応していません"); }
   });
   /* （ファイル書き出しは廃止：再生とアカウント保存に絞った） */
-
-  /* ---------- 削除は確認なしで即時実行 ---------- */
-  function deletePlaylistImmediately(pl){
-    if(!pl) return;
-    var id2 = pl.id;
-    state.playlists.forEach(function(p){ if(p.id===id2){ delete savedSel[plKey(p)]; delete groupsState.assign[plKey(p)]; } });
-    persistGroups();
-    state.playlists = state.playlists.filter(function(p){ return p.id!==id2; });
-    persistSelection();
-    renderPlaylists(); showStatus("プレイリストを削除しました");
-  }
 
   // 再生リストの曲をタップしたら、その曲から再生
   var resultListEl = $("resultList");
@@ -4224,7 +3978,6 @@
         }
         clearHideArm();
       }
-      if(e.target.closest && e.target.closest("[data-del-pl]")) return; // 削除ボタンの上では始めない
       if(!card) return;
       lpStartX = e.clientX; lpStartY = e.clientY;
       lpCancel();
@@ -4294,10 +4047,10 @@
     if(e.target.closest && e.target.closest("[data-gassign-cancel]")){ closeAssignPanel(); return; }
     var uh = e.target.closest ? e.target.closest("[data-unhide]") : null;
     if(uh){ unhidePlaylist(uh.getAttribute("data-unhide")); return; }
-    var t = e.target.closest ? e.target.closest("[data-toggle-pl],[data-del-pl],[data-del-track],[data-del-result]") : null;
+    var t = e.target.closest ? e.target.closest("[data-toggle-pl],[data-del-track],[data-del-result]") : null;
     if(!t) return;
     if(t.hasAttribute("data-toggle-pl")){
-      if(e.target.closest && (e.target.closest("[data-del-pl]") || e.target.closest("[data-del-track]"))) return;
+      if(e.target.closest && e.target.closest("[data-del-track]")) return;
       if(e.target.closest && e.target.closest(".pl-tracks-wrap")) return;
       // 長押し直後のクリックは、選択切り替えとして扱わない
       if(Date.now() < suppressPlClickUntil) return;
@@ -4322,12 +4075,6 @@
       // 選択したときだけ、カード外枠の上部からテーマ色のパーティクルを出す（解除時は出さない）
       if(target.included){ bumpFolderWeight(target); burstForPlaylist(target); }
     }
-    if(t.hasAttribute("data-del-pl")){
-      var delId = +t.getAttribute("data-del-pl");
-      var delTarget = null;
-      state.playlists.forEach(function(pl){ if(pl.id===delId) delTarget = pl; });
-      if(delTarget) deletePlaylistImmediately(delTarget);
-    }
     if(t.hasAttribute("data-del-track")){
       var parts = t.getAttribute("data-del-track").split(":");
       var pl = state.playlists.find(function(p){ return p.id === +parts[0]; });
@@ -4350,6 +4097,8 @@
   var lyricsCache = {};   // videoId -> {lines:[{time,text}]|null, plain:""} または {none:true}
   var lyricsState = { videoId: null, status: "idle", lines: null, plain: "", active: -1 }; // status: idle/loading/ok/none
   var lyricsLoadingFor = null;
+  var lyricsLoadStartedAt = 0; // 読み込み開始時刻（長引いたときの案内を出す判定用）
+  var LYRICS_SLOW_MS = 10000;  // この時間を超えても読み込み中なら「時間がかかっています」を出す
   var lyricsOpen = false;
   var carLyricsOpen = false;
   var lyricsAutoFollow = true; // 自動スクロールで現在行を追うか。手でスクロールしたら止め、「現在位置に戻る」で再開する
@@ -4437,8 +4186,13 @@
     if(lyricsLoadingFor === videoId) return;
     lyricsLoadingFor = videoId;
     lyricsState.status = "loading";
+    lyricsLoadStartedAt = Date.now();
     setLyricsFollow(true);
     renderLyrics();
+    // 読み込みが長引いたら、無言で待たせずエリア内に案内と「もう一度探す」を出すため再描画する
+    setTimeout(function(){
+      if(lyricsState.status === "loading" && lyricsLoadingFor === videoId) renderLyrics();
+    }, LYRICS_SLOW_MS + 50);
     var attempts = lyricAttempts(t);
     var i = 0;
     function next(){
@@ -4467,7 +4221,12 @@
     next();
   }
   function lyricsHtml(){
-    if(lyricsState.status === "loading") return '<p class="lyrics-msg">歌詞を読み込み中…</p>';
+    if(lyricsState.status === "loading"){
+      if(lyricsLoadStartedAt && Date.now() - lyricsLoadStartedAt >= LYRICS_SLOW_MS){
+        return '<p class="lyrics-msg">歌詞を読み込み中…</p><p class="lyrics-msg">時間がかかっています。通信状態によっては見つからないこともあります。</p><button class="lyrics-retry-btn" type="button" data-lyrics-retry="1">もう一度探す</button>';
+      }
+      return '<p class="lyrics-msg">歌詞を読み込み中…</p>';
+    }
     if(lyricsState.status === "none") return '<p class="lyrics-msg">歌詞が見つかりませんでした</p><button class="lyrics-retry-btn" type="button" data-lyrics-retry="1">もう一度探す</button>';
     if(lyricsState.status !== "ok") return '<p class="lyrics-msg">歌詞はまだ読み込んでいません</p>';
     if(lyricsState.lines){
@@ -5162,22 +4921,19 @@
   if(saveMixNameEl) saveMixNameEl.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); saveCurrentMix(); } });
 
   /* ---------- 組み合わせの共有リンク（プレイリストID＋ミックス設定をURLに埋め込む） ----------
-     リンクの土台は公開先（GitHub Pages）のURL。手動追加のリストは相手の環境に
-     存在しないためリンクには含めない（生成時にその旨を案内する）。
+     リンクの土台は公開先（GitHub Pages）のURL。
      開いた側は、ログインしてプレイリスト一覧が読み込まれたタイミングで復元する */
   var SHARE_BASE_URL = "https://mana-kitahara.github.io/Playlist/";
   function buildShareUrl(){
     var items = [];
-    var manualCount = 0;
     state.playlists.forEach(function(p){
       if(!p.included) return;
       if(p.ytId) items.push({ id: p.ytId, name: p.name });
-      else manualCount++;
     });
-    if(!items.length) return { url: "", manualCount: manualCount };
+    if(!items.length) return { url: "" };
     var payload = { v: 1, items: items, mode: state.mode, dedupe: !!state.dedupe };
     var b64 = btoa(unescape(encodeURIComponent(JSON.stringify(payload)))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-    return { url: SHARE_BASE_URL + "#mix=" + b64, manualCount: manualCount };
+    return { url: SHARE_BASE_URL + "#mix=" + b64 };
   }
   var pendingSharedMix = null;
   (function parseSharedHash(){
@@ -5214,7 +4970,6 @@
     var inp = $("shareLinkInput");
     if(inp) inp.value = built.url;
     if(form) form.hidden = false;
-    if(built.manualCount > 0) showStatus("手動追加のリスト（" + built.manualCount + "件）はリンクに含まれません");
   });
   var shareCopyBtn = $("shareCopyBtn");
   if(shareCopyBtn) shareCopyBtn.addEventListener("click", function(){
