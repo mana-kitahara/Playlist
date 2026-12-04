@@ -616,6 +616,7 @@
       .tracklist{list-style:none;margin:14px 0 0;padding:0}
       .tracklist li{
         position:relative;overflow:hidden;border-bottom:1px solid var(--line);
+        scroll-margin-top:10px; /* 再生中の曲へスクロールしたとき、画面の上の方に少し余白を残して止める */
       }
       .tracklist li:last-child{border-bottom:none}
       /* スワイプで動く行本体：縦スクロールはブラウザに任せ、横方向だけ受け取る */
@@ -780,7 +781,6 @@
       .tracklist li.is-playing .no{color:var(--red)}
       .tracklist li.is-unplayable{opacity:.62}
       .unplayable-badge{display:inline-block;margin-top:3px;font-size:11px;font-weight:800;background:var(--surface-2);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:1px 8px}
-      .playing-badge{display:inline-block;margin-top:3px;font-size:11px;font-weight:800;background:var(--red);color:var(--on-accent);border-radius:999px;padding:1px 8px}
       .tracklist li[data-play-idx]{cursor:pointer}
       .play-summary{text-align:center;padding:0;margin-top:2px;line-height:1.35}
       .play-summary .play-total{margin-top:0;font-size:19px}
@@ -858,10 +858,14 @@
          アートワークを大きくする（高さの上限と dvh 比率を引き上げる） */
       .car-art-slot .artwork-wrap{height:clamp(200px,37dvh,460px)}
       .car-info{transition:transform .18s ease;will-change:transform}
+      /* 車モードの曲名は1行だけ。はみ出す場合はマーキーで流す（インナーを横に動かす） */
       .car-title{
         font-size:clamp(29px,8.2vw,48px);font-weight:900;line-height:1.28;letter-spacing:.01em;
-        display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;
+        overflow:hidden;white-space:nowrap;position:relative;
       }
+      .car-title-inner{display:inline-block;white-space:nowrap;vertical-align:top}
+      .car-title.is-marquee .car-title-inner{will-change:transform}
+      .car-title.is-clamped .car-title-inner{display:block;overflow:hidden;text-overflow:ellipsis}
       .car-artist{
         font-size:clamp(18px,5.3vw,29px);font-weight:700;line-height:1.35;color:var(--ink-2);
         margin-top:4px;overflow-wrap:anywhere;
@@ -971,7 +975,7 @@
       .car-mode.lyrics-open .car-lyrics-panel{margin-top:6px}
       .car-mode.lyrics-open .car-controls{margin-bottom:8px}
       .car-mode.lyrics-open .car-art-slot .artwork-wrap{height:clamp(100px, calc(100dvh - 590px), 420px)}
-      .car-mode.lyrics-open .car-title{font-size:clamp(24px,6.5vw,38px);line-height:1.15;-webkit-line-clamp:1}
+      .car-mode.lyrics-open .car-title{font-size:clamp(24px,6.5vw,38px);line-height:1.15}
       .car-mode.lyrics-open .car-artist{font-size:clamp(17px,4.8vw,26px);margin-top:8px}
       .car-mode.lyrics-open .car-seek{margin-top:-6px}
       .car-mode.lyrics-open .car-times{margin-top:5px;line-height:1.15}
@@ -1334,7 +1338,7 @@
     <div class="car-mode" id="carMode" hidden role="dialog" aria-modal="true" aria-label="車モード">
       <div class="car-art-slot" id="carArtSlot"></div>
       <div class="car-info" id="carInfo">
-        <div class="car-title" id="carTitle">—</div>
+        <div class="car-title" id="carTitle"><span class="car-title-inner" id="carTitleInner">—</span></div>
         <div class="car-artist" id="carArtist"></div>
       </div>
       <div class="car-seek">
@@ -1677,6 +1681,17 @@
     if(tlResizeTimer) clearTimeout(tlResizeTimer);
     tlResizeTimer = setTimeout(function(){ setupTrackMarquees(); }, 220);
   });
+  /* ---------- 曲一覧：再生中の曲を一覧の上の方へスクロール ----------
+     中央ではなく上の方（block:"start"＋行の scroll-margin 分の余白）に来るようにする。
+     一覧が開いているときだけ動く */
+  function scrollTracklistToPlaying(){
+    var fold = $("tracklistFold");
+    if(!fold || fold.hidden || !fold.open) return;
+    var li = document.querySelector("#resultList li.is-playing");
+    if(!li || !li.scrollIntoView) return;
+    try{ li.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    catch(err){ li.scrollIntoView(); }
+  }
   /* 曲一覧を開いたら幅が確定するので計測し直す（閉じている間は幅0で測れない） */
   (function bindTracklistFold(){
     var fold = $("tracklistFold");
@@ -1684,7 +1699,7 @@
     fold.addEventListener("toggle", function(){
       if(fold.open){
         requestAnimationFrame(function(){
-          requestAnimationFrame(function(){ setupTrackMarquees(); });
+          requestAnimationFrame(function(){ setupTrackMarquees(); scrollTracklistToPlaying(); });
         });
       } else {
         tlStopAll();
@@ -2035,16 +2050,15 @@
     updateMediaSession();
     syncCarUI();
     refreshLyricsForTrack();
-    // リスト側のハイライト
+    // リスト側のハイライト（「再生中」の文字バッジは付けない。色のハイライトだけ）
+    var playingRowChanged = false;
     document.querySelectorAll("#resultList li").forEach(function(li){
       var isCur = +li.getAttribute("data-result-idx") === idx;
+      if(isCur && !li.classList.contains("is-playing")) playingRowChanged = true;
       li.classList.toggle("is-playing", isCur);
-      var badge = li.querySelector(".playing-badge");
-      if(isCur && !badge){
-        var tt = li.querySelector(".tt");
-        if(tt){ var s = document.createElement("span"); s.className = "playing-badge"; s.textContent = "再生中"; tt.appendChild(s); }
-      } else if(!isCur && badge){ badge.remove(); }
     });
+    /* 再生中の曲が変わったら、一覧が開いている間はその曲が上の方に来るようスクロールする */
+    if(playingRowChanged) scrollTracklistToPlaying();
     syncSpectrum();
   }
   /* ---------- 円形スペクトラム（再生画面アートワーク） ----------
@@ -4044,7 +4058,7 @@
     playerPos = qPos;
     var wasStarted = playerStarted;
     loadCurrentVideo(true);
-    if(!wasStarted){ var pb = $("playerSection"); if(pb) pb.scrollIntoView({behavior:"smooth", block:"center"}); }
+    if(!wasStarted){ var pb = $("playerSection"); if(pb) pb.scrollIntoView({behavior:"smooth", block:"start"}); }
   });
 
   /* ---------- 再生リストの曲を削除する（再生中の曲は止めない） ----------
@@ -4573,6 +4587,7 @@
     carLyricsOpen = !!open;
     var p = $("carLyricsPanel"); if(p) p.hidden = !carLyricsOpen;
     var cm = $("carMode"); if(cm) cm.classList.toggle("lyrics-open", carLyricsOpen); // 歌詞エリアに高さを回すレイアウトへ
+    refreshCarTitleMarquee(); // 曲名の文字サイズが変わるので、はみ出し（マーキー）を測り直す
     if(carLyricsBtnEl){ carLyricsBtnEl.hidden = carLyricsOpen; carLyricsBtnEl.setAttribute("aria-expanded", String(carLyricsOpen)); }
     if(carLyricsOpen){ setLyricsFollow(true); ensureLyrics(); setTimeout(scrollLyricsToActive, 60); }
     specResyncAfterLayout(); // 車モード側はアートワークの高さが変わるので、特に合わせ直しが必要
@@ -4706,11 +4721,97 @@
     var cc = $("carTimeCur"); if(cc) cc.textContent = fmt(times.cur);
     var cd = $("carTimeDur"); if(cd) cd.textContent = times.dur > 0 ? fmt(times.dur) : "長さ不明";
   }
+  /* ---------- 車モードの曲名：1行表示。はみ出したら通常画面の曲名（再生中タイトル／
+     曲一覧）と同じ方式で、少し止まってからゆっくり流れるマーキーにする ---------- */
+  var carTitleAnim = null;
+  var carTitleGen = 0;
+  var carTitleText = null;
+  var carTitleEvaluated = false;
+  var carTitleResizeTimer = null;
+  function stopCarTitleMarquee(){
+    if(carTitleAnim){ try{ carTitleAnim.cancel(); }catch(e){} carTitleAnim = null; }
+    var inner = $("carTitleInner");
+    if(inner){ inner.style.transition = "none"; inner.style.transform = ""; }
+  }
+  function setupCarTitleMarquee(){
+    var el = $("carTitle"), inner = $("carTitleInner");
+    if(!el || !inner) return;
+    carTitleGen++;
+    var gen = carTitleGen;
+    stopCarTitleMarquee();
+    el.classList.remove("is-marquee");
+    el.classList.remove("is-clamped");
+    if(!carModeOpen || !el.clientWidth) return; /* 車モード表示中でないと幅を測れない（入ったときに測り直す） */
+    requestAnimationFrame(function(){
+      if(gen !== carTitleGen) return;
+      requestAnimationFrame(function(){
+        if(gen !== carTitleGen || !el.clientWidth) return;
+        carTitleEvaluated = true;
+        var dist = inner.offsetWidth - el.clientWidth;
+        if(dist <= 4) return; /* 1行に収まる曲名は静止表示 */
+        var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if(reduce){ el.classList.add("is-clamped"); return; }
+        el.classList.add("is-marquee");
+        var holdStartMs = 3000; /* 最初に少し（約3秒）止まる */
+        var holdEndMs = 2000;   /* 流れ終わったら少し止まる */
+        var scrollMs = Math.max(2500, Math.round(dist / 30 * 1000)); /* ゆっくり：約30px/秒（通常画面の曲名と同じ） */
+        var totalMs = holdStartMs + scrollMs + holdEndMs;
+        var p1 = holdStartMs / totalMs;
+        var p2 = (holdStartMs + scrollMs) / totalMs;
+        if(inner.animate){
+          carTitleAnim = inner.animate([
+            { transform: "translateX(0px)", offset: 0 },
+            { transform: "translateX(0px)", offset: p1 },
+            { transform: "translateX(" + (-dist) + "px)", offset: p2 },
+            { transform: "translateX(" + (-dist) + "px)", offset: 1 }
+          ], { duration: totalMs, iterations: Infinity, easing: "linear" });
+        } else {
+          /* WAAPI非対応時のフォールバック：トランジションで同じリズムを再現 */
+          var runFallback = function(){
+            if(gen !== carTitleGen) return;
+            inner.style.transition = "none";
+            inner.style.transform = "translateX(0px)";
+            setTimeout(function(){
+              if(gen !== carTitleGen) return;
+              inner.style.transition = "transform " + scrollMs + "ms linear";
+              inner.style.transform = "translateX(" + (-dist) + "px)";
+              setTimeout(function(){
+                if(gen !== carTitleGen) return;
+                setTimeout(runFallback, holdEndMs);
+              }, scrollMs);
+            }, holdStartMs);
+          };
+          runFallback();
+        }
+      });
+    });
+  }
+  function setCarTitle(text){
+    var inner = $("carTitleInner");
+    if(!inner) return;
+    if(text === carTitleText){
+      if(!carTitleEvaluated) setupCarTitleMarquee();
+      return;
+    }
+    carTitleText = text;
+    carTitleEvaluated = false;
+    inner.textContent = text;
+    setupCarTitleMarquee();
+  }
+  function refreshCarTitleMarquee(){
+    if(carTitleText == null) return;
+    carTitleEvaluated = false;
+    setupCarTitleMarquee();
+  }
+  window.addEventListener("resize", function(){
+    if(carTitleResizeTimer) clearTimeout(carTitleResizeTimer);
+    carTitleResizeTimer = setTimeout(refreshCarTitleMarquee, 220);
+  });
   function syncCarUI(){
     if(!carModeOpen) return;
     var idx = currentResultIdx();
     var t = idx >= 0 ? state.result[idx] : null;
-    var ct = $("carTitle"); if(ct) ct.textContent = t ? (t.title || "—") : "—";
+    setCarTitle(t ? (t.title || "—") : "—");
     var ca = $("carArtist"); if(ca) ca.textContent = t ? (t.artist || "") : "";
     var pb = $("carPlayBtn");
     if(pb){
@@ -4757,6 +4858,8 @@
   function exitCarMode(){
     if(!carModeOpen) return;
     carModeOpen = false;
+    carTitleEvaluated = false;
+    stopCarTitleMarquee();
     carSeeking = false;
     carGesture = null;
     hideCarBig();
