@@ -474,6 +474,26 @@
       }
       .hidden-restore-btn:active{transform:scale(.97)}
 
+      /* 設定画面「選択中のプレイリスト」（確認専用の収納エリア：プレイリストごとに開くと中身の曲が見える） */
+      #selPlList{border-top:1px solid var(--line)}
+      .selpl-item{border-bottom:1px solid var(--line)}
+      .selpl-item:last-child{border-bottom:none}
+      .selpl-item>summary{
+        cursor:pointer;list-style:none;display:flex;align-items:center;gap:10px;
+        padding:10px 18px;min-height:56px;
+      }
+      .selpl-item>summary::-webkit-details-marker{display:none}
+      .selpl-thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none;background:var(--surface-2);display:block}
+      .selpl-thumb-ph{display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:20px}
+      .selpl-name{flex:1;min-width:0;font-weight:800;font-size:14px;line-height:1.4;overflow-wrap:anywhere}
+      .selpl-count{flex:none;font-size:12.5px;font-weight:800;color:var(--muted)}
+      .selpl-item>summary .chev{flex:none;width:30px;height:30px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted);transition:transform .18s ease}
+      .selpl-item[open]>summary .chev{transform:rotate(180deg)}
+      .selpl-tracks{list-style:none;margin:0;padding:2px 18px 10px}
+      .selpl-track{display:flex;gap:11px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+      .selpl-track:last-child{border-bottom:none}
+      .selpl-empty{margin:0;padding:13px 18px 16px;font-size:13px;color:var(--muted);line-height:1.6}
+
       /* スリープタイマー（設定パネル内の選択肢） */
       .sleep-btns{display:flex;gap:6px;margin-top:6px}
       .sleep-btn{
@@ -604,6 +624,8 @@
       .more-actions summary{cursor:pointer;font-weight:700;font-size:13.5px;padding:10px 0}
       .more-actions .btn-row{margin-top:2px}
       .tracklist{list-style:none;margin:14px 0 0;padding:0}
+      /* 再描画で行が作り直されてもブラウザのスクロールアンカーで表示位置が飛ばないようにする */
+      .tracklist,.tracklist li{overflow-anchor:none}
       .tracklist li{
         position:relative;overflow:hidden;border-bottom:1px solid var(--line);
         scroll-margin-top:10px; /* 再生中の曲へスクロールしたとき、画面の上の方に少し余白を残して止める */
@@ -1210,6 +1232,22 @@
             <button class="switch" id="dedupeSwitch" type="button" role="switch" aria-checked="true" aria-label="重複する曲を取り除く"></button>
           </div>
         </section>
+
+        <details class="card hidden-fold" id="selPlFold">
+          <summary><span class="dot"></span>選択中のプレイリスト<span class="chev" aria-hidden="true">▾</span></summary>
+          <div id="selPlList"></div>
+        </details>
+
+        <details class="more-actions" id="moreActions" hidden>
+          <summary>その他の操作</summary>
+          <div class="btn-row">
+            <a class="btn" id="openYtBtn" href="#" target="_blank" rel="noopener">YouTubeで開く（一括再生・先頭50曲まで）</a>
+            <button class="btn" id="saveToAccountBtn" type="button" disabled>アカウントに保存</button>
+            <button class="btn" id="copyBtn" type="button" disabled>リストをコピー</button>
+          </div>
+        </details>
+
+        <div class="bottom-spacer" aria-hidden="true"></div>
       </div>
 
       <div class="view" id="viewPlay" hidden>
@@ -1270,15 +1308,6 @@
             <ol class="tracklist" id="resultList"></ol>
           </details>
           <div class="notice" id="resultNotice" hidden></div>
-
-          <details class="more-actions" id="moreActions" hidden>
-            <summary>その他の操作</summary>
-            <div class="btn-row">
-              <a class="btn" id="openYtBtn" href="#" target="_blank" rel="noopener">YouTubeで開く（一括再生・先頭50曲まで）</a>
-              <button class="btn" id="saveToAccountBtn" type="button" disabled>アカウントに保存</button>
-              <button class="btn" id="copyBtn" type="button" disabled>リストをコピー</button>
-            </div>
-          </details>
         </section>
       </div>
 
@@ -1640,6 +1669,11 @@
     var fold = $("tracklistFold");
     if(!fold || fold.hidden || !fold.open) return;
     var li = document.querySelector("#resultList li.is-playing");
+    if(!li){
+      /* 再描画直後など is-playing がまだ付いていないときは、再生中の曲の行を直接探す */
+      var curIdx = currentResultIdx();
+      if(curIdx > -1) li = document.querySelector('#resultList li[data-result-idx="' + curIdx + '"]');
+    }
     if(!li || !li.scrollIntoView) return;
     try{ li.scrollIntoView({ behavior: "smooth", block: "start" }); }
     catch(err){ li.scrollIntoView(); }
@@ -3066,9 +3100,12 @@
       return { title:t.title, artist:t.artist, videoId:t.videoId, durationSec:t.durationSec, source:pl.name, color:pl.color };
     });
   }
-  function mix(){
+  /* 現在の選択＋ミックス設定から曲の並びだけを計算する（アプリの状態は変えない）。
+     「ミックスを作成」の処理と、設定画面の「その他の操作」（ミックス未作成でも
+     現在の選択から動作させるため）が同じ計算を使う */
+  function computeMix(){
     var pls = selectedPlaylists();
-    if(!pls.length){ return; } /* 未選択のときは案内文を出さず、そのまま進まないだけにする */
+    if(!pls.length) return null;
     var groups = pls.map(withSource);
     var out = [];
 
@@ -3114,17 +3151,74 @@
 
     var beforeDedupe = out.length;
     if(state.dedupe) out = dedupeTracks(out);
-    state.lastDedupeRemoved = state.dedupe ? (beforeDedupe - out.length) : 0;
+    var dedupeRemoved = state.dedupe ? (beforeDedupe - out.length) : 0;
     // 除外リストに登録された曲（動画ID）は、どのミックスにも入れない
     var beforeExcl = out.length;
     out = out.filter(function(t){ return !(t.videoId && isExcludedId(t.videoId)); });
-    state.lastExcludedRemoved = beforeExcl - out.length;
-    state.result = out;
+    var excludedRemoved = beforeExcl - out.length;
+    return { tracks: out, dedupeRemoved: dedupeRemoved, excludedRemoved: excludedRemoved };
+  }
+  function mix(){
+    var m = computeMix();
+    if(!m){ return; } /* 未選択のときは案内文を出さず、そのまま進まないだけにする */
+    state.lastDedupeRemoved = m.dedupeRemoved;
+    state.lastExcludedRemoved = m.excludedRemoved;
+    state.result = m.tracks;
     refreshGroupChipOrder(); // ミックス作成後も並べ替えの反映タイミング（プルダウンの並びは「選ぶ」画面に戻ったときに変わる）
     pendingMixAutoplay = true; // このボタンのタップをきっかけに、再生画面へ移ったら先頭の曲から自動で流す
     renderResult();
     var tfNew = $("tracklistFold"); if(tfNew) tfNew.open = false; // 曲一覧は最初は収納状態
     goToStep(3);
+  }
+
+  /* ---------- 設定画面：「選択中のプレイリスト」（確認専用）と「その他の操作」 ----------
+     「その他の操作」は再生画面から移したもの。対象の曲の並びは、ミックスを作成済みか
+     どうかにかかわらず「現在の選択＋ミックス設定」から計算したもの（settingsTracks）を使う */
+  var settingsTracks = [];
+  function refreshSettingsActions(){
+    var m = computeMix();
+    settingsTracks = m ? m.tracks : [];
+    var has = settingsTracks.length > 0;
+    var ma = $("moreActions"); if(ma) ma.hidden = !has;
+    var cb = $("copyBtn"); if(cb) cb.disabled = !has;
+    var sb = $("saveToAccountBtn"); if(sb) sb.disabled = !has;
+    var oy = $("openYtBtn");
+    if(oy){
+      var ids = settingsTracks.map(function(t){ return t.videoId; }).filter(Boolean);
+      if(ids.length){
+        oy.hidden = false;
+        oy.href = "https://www.youtube.com/watch_videos?video_ids=" + ids.slice(0, 50).join(",");
+      } else {
+        oy.hidden = true;
+      }
+    }
+  }
+  /* 設定画面の「選択中のプレイリスト」：選ばれているプレイリストとその中身の曲を描く（確認専用。ここからは選択を変更しない） */
+  function renderSelectedPlaylists(){
+    var box = $("selPlList");
+    if(!box) return;
+    var sel = selectedPlaylists();
+    if(!sel.length){
+      box.innerHTML = '<p class="selpl-empty">選択中のプレイリストはありません</p>';
+      return;
+    }
+    box.innerHTML = sel.map(function(pl){
+      var thumb = plThumbUrl(pl);
+      var thumbHtml = thumb
+        ? '<img class="selpl-thumb" src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async">'
+        : '<span class="selpl-thumb selpl-thumb-ph" aria-hidden="true">♪</span>';
+      var tracksHtml = pl.tracks.map(function(t, i){
+        return '<li class="selpl-track"><span class="no">' + (i + 1) + '</span>' +
+          '<div class="tt"><div class="title">' + esc(t.title) + '</div>' +
+          (t.artist ? '<div class="artist">' + esc(t.artist) + '</div>' : '') + '</div>' +
+          '<span class="dur' + (trackUnknown(t) ? ' dur-unknown' : '') + '">' + (trackUnknown(t) ? "長さ不明" : fmt(t.durationSec)) + '</span></li>';
+      }).join("");
+      return '<details class="selpl-item"><summary>' + thumbHtml +
+        '<span class="selpl-name">' + esc(pl.name) + '</span>' +
+        '<span class="selpl-count">' + pl.tracks.length + '曲</span>' +
+        '<span class="chev" aria-hidden="true">▾</span></summary>' +
+        '<ol class="selpl-tracks">' + tracksHtml + '</ol></details>';
+    }).join("");
   }
 
   /* ---------- 3画面の切り替え ---------- */
@@ -3155,6 +3249,9 @@
     // フォルダの重み順への並べ替えは、「選ぶ」画面を表示するこのタイミングでだけ反映する
     // （選択操作の最中に並びが変わらないようにするため）
     if(n === 1){ refreshGroupChipOrder(); renderGroupBar(); }
+    // 設定画面を開いたら「選択中のプレイリスト」は常に閉じた状態から始め、中身と
+    // 「その他の操作」の対象（現在の選択＋設定から計算した曲の並び）を最新にする
+    if(n === 2){ var spf = $("selPlFold"); if(spf) spf.open = false; renderSelectedPlaylists(); refreshSettingsActions(); }
     document.body.classList.toggle("on-play", n === 3);
     document.querySelectorAll("[data-goto-step]").forEach(function(b){
       if(b.classList.contains("step-tab")) b.classList.toggle("is-active", +b.getAttribute("data-goto-step") === n);
@@ -3205,8 +3302,8 @@
   function renderResult(){
     var list = $("resultList"), notice = $("resultNotice");
     var has = state.result.length > 0;
-    $("copyBtn").disabled = !has;
-    $("saveToAccountBtn").disabled = !has;
+    /* 「その他の操作」（コピー／アカウントに保存／YouTubeで開く）は設定画面へ移したため、
+       ここでは触らない。あちらの有効・無効とリンク先は refreshSettingsActions が管理する */
 
     if(!has){
       list.innerHTML = "";
@@ -3218,8 +3315,6 @@
       if(preservePlayback){ preservePlayback = null; if(ytPlayer && ytPlayerReady){ try{ ytPlayer.stopVideo(); }catch(e){} } }
       var npb0 = $("noPlayBox"); if(npb0) npb0.hidden = true;
       var ps0 = $("playerSection"); if(ps0) ps0.hidden = true;
-      $("moreActions").hidden = true;
-      var oy0 = $("openYtBtn"); if(oy0) oy0.hidden = true;
       $("bbPlayBtn").hidden = true;
       $("bbMixBtn").hidden = true;
       $("bbNextBtn").hidden = false;
@@ -3227,7 +3322,6 @@
       updateBottomBar();
       return;
     }
-    $("moreActions").hidden = false;
     updatePlaySummary();
 
     rebuildPlayerQueue(false);
@@ -3281,7 +3375,6 @@
 
     // サイト内プレイヤー（動画IDがある曲だけをキュー再生）＋補助の一括再生リンク
     var ids = state.result.map(function(t){return t.videoId;}).filter(Boolean);
-    var ytBtn = $("openYtBtn");
     var bbPlay = $("bbPlayBtn");
     if(ids.length){
       state.resultPlayable = true;
@@ -3299,11 +3392,7 @@
           noteEl.innerHTML = "";
         }
       }
-      if(ytBtn){
-        ytBtn.hidden = false;
-        ytBtn.href = "https://www.youtube.com/watch_videos?video_ids=" + ids.slice(0,50).join(",");
-      }
-      if(bbPlay){ bbPlay.hidden = true; bbPlay.href = ytBtn ? ytBtn.href : "#"; }
+      if(bbPlay){ bbPlay.hidden = true; bbPlay.href = "https://www.youtube.com/watch_videos?video_ids=" + ids.slice(0,50).join(","); }
       $("bbMixBtn").hidden = true;
       $("bbNextBtn").hidden = true;
       notice.hidden = true;
@@ -3323,17 +3412,24 @@
       var ps2 = $("playerSection"); if(ps2) ps2.hidden = true;
       var npb2 = $("noPlayBox"); if(npb2) npb2.hidden = false;
       var rs2 = $("resultSub"); if(rs2){ rs2.hidden = false; rs2.textContent = "曲にURLが含まれていないため、サイト内では再生できません。"; }
-      if(ytBtn) ytBtn.hidden = true;
       if(bbPlay) bbPlay.hidden = true;
       $("bbMixBtn").hidden = true;
       $("bbNextBtn").hidden = true;
       notice.hidden = true;
     }
     updateBottomBar();
+    /* 曲一覧が開いている間は、再描画（曲の削除・シャッフルなど）のたびに表示位置が
+       一覧の先頭に戻らず、再生中の曲が表示領域の一番上に来るよう合わせ直す。
+       再描画直後はレイアウトが確定していないので、フレームを2つ待ってから合わせる */
+    var tfNow = $("tracklistFold");
+    if(tfNow && !tfNow.hidden && tfNow.open){
+      requestAnimationFrame(function(){ requestAnimationFrame(function(){ scrollTracklistToPlaying(); }); });
+    }
   }
 
-  function resultAsText(){
-    return state.result.map(function(t,i){
+  /* 渡された曲の並びを、番号付きのテキストにする（設定画面「リストをコピー」用） */
+  function tracksAsText(list){
+    return list.map(function(t,i){
       return (i+1) + ". " + t.title + (t.artist ? " - " + t.artist : "") + " (" + (trackUnknown(t) ? "長さ不明" : fmt(t.durationSec)) + ")";
     }).join("\n");
   }
@@ -3575,7 +3671,8 @@
     });
   }
   function saveResultToAccount(){
-    var withId = state.result.filter(function(t){ return t.videoId; });
+    /* 保存先の並びは、設定画面の「その他の操作」用に計算した現在の選択＋設定の並び */
+    var withId = settingsTracks.filter(function(t){ return t.videoId; });
     if(!withId.length){ showStatus("動画URLのある曲がないため、アカウントに保存できません"); return; }
     ensureToken(WRITE_SCOPE, function(){
       var btn = $("saveToAccountBtn");
@@ -3658,6 +3755,7 @@
       btn.classList.add("sel");
       state.mode = btn.getAttribute("data-mode");
       persistMixSettings();
+      refreshSettingsActions(); // 並び順が変わったら設定画面の「その他の操作」の対象も作り直す
     });
   });
 
@@ -3666,7 +3764,7 @@
       var now = $(id).getAttribute("aria-checked") === "true";
       $(id).setAttribute("aria-checked", String(!now));
       state[key] = !now;
-      if(key === "dedupe") persistMixSettings();
+      if(key === "dedupe"){ persistMixSettings(); refreshSettingsActions(); } // 重複除去が変わったら「その他の操作」の対象も作り直す
     });
   }
   bindSwitch("dedupeSwitch","dedupe");
@@ -3701,6 +3799,7 @@
     // 3段階切り替え：オフ → プレイリスト全体ループ → この曲だけリピート → オフ
     playerLoopMode = (playerLoopMode + 1) % 3;
     syncLoopBtn();
+    scrollTracklistToPlaying(); // 曲一覧が開いている間は、操作の後も再生中の曲を一番上に保つ
     // 状態表示欄は出さない。状態はボタン自体の色と「1」の印だけで分かる形にする
     var pb2 = $("playerPrevBtn"), nb2 = $("playerNextBtn");
     if(pb2) pb2.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos <= 0;
@@ -3790,7 +3889,7 @@
   }
   $("settingsLogoutBtn").addEventListener("click", doLogout);
   $("copyBtn").addEventListener("click", function(){
-    var text = resultAsText();
+    var text = tracksAsText(settingsTracks);
     if(navigator.clipboard && navigator.clipboard.writeText){
       navigator.clipboard.writeText(text).then(function(){ showStatus("リストをコピーしました"); }, function(){ showStatus("コピーできませんでした"); });
     } else { showStatus("このブラウザではコピーに対応していません"); }
