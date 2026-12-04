@@ -490,8 +490,10 @@
       .selpl-item>summary .chev{flex:none;width:30px;height:30px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted);transition:transform .18s ease}
       .selpl-item[open]>summary .chev{transform:rotate(180deg)}
       .selpl-tracks{list-style:none;margin:0;padding:2px 18px 10px}
-      .selpl-track{display:flex;gap:11px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
-      .selpl-track:last-child{border-bottom:none}
+      /* 曲の行は左スワイプで削除できるよう、再生画面の曲一覧と同じ構造（行ラッパー＋下に隠れた削除エリア）にする */
+      .selpl-track-li{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
+      .selpl-track-li:last-child{border-bottom:none}
+      .selpl-tracks .track-row{padding:7px 2px;background:var(--surface)}
       .selpl-empty{margin:0;padding:13px 18px 16px;font-size:13px;color:var(--muted);line-height:1.6}
 
       /* スリープタイマー（設定パネル内の選択肢） */
@@ -713,11 +715,14 @@
       .dur-unknown{font-size:11.5px}
       .now-playing{margin:16px auto 0;text-align:left;width:96%;max-width:96%;box-sizing:border-box}
       .now-playing-pos{font-size:12px;font-weight:800;color:var(--red);letter-spacing:.02em;text-align:center;margin-top:16px;line-height:1.4}
-      .now-playing-title{font-size:20px;font-weight:800;line-height:1.35;max-width:100%;text-align:left;overflow:hidden;position:relative}
-      .np-title-inner{display:block;overflow-wrap:anywhere}
-      .now-playing-title.is-marquee .np-title-inner{display:inline-block;white-space:nowrap;overflow-wrap:normal;word-break:normal;will-change:transform;vertical-align:top}
-      .now-playing-title.is-clamped .np-title-inner{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-      .now-playing-artist{font-size:14px;color:var(--muted);margin-top:3px;overflow-wrap:anywhere;line-height:1.4;max-width:100%;text-align:left}
+      .now-playing-title{font-size:20px;font-weight:800;line-height:1.35;max-width:100%;text-align:left;overflow:hidden;white-space:nowrap;position:relative}
+      .np-title-inner{display:inline-block;white-space:nowrap;vertical-align:top}
+      .now-playing-title.is-marquee .np-title-inner{will-change:transform}
+      .now-playing-title.is-clamped .np-title-inner{display:block;overflow:hidden;text-overflow:ellipsis}
+      .now-playing-artist{font-size:14px;color:var(--muted);margin-top:3px;line-height:1.4;max-width:100%;text-align:left;overflow:hidden;white-space:nowrap;position:relative}
+      .np-artist-inner{display:inline-block;white-space:nowrap;vertical-align:top}
+      .now-playing-artist.is-marquee .np-artist-inner{will-change:transform}
+      .now-playing-artist.is-clamped .np-artist-inner{display:block;overflow:hidden;text-overflow:ellipsis}
       .seek-wrap{margin:16px auto 0;width:96%}
       .seek-bar{width:100%;accent-color:var(--red);height:20px;min-height:20px;cursor:pointer;background:transparent;padding:0;margin:0;display:block;-webkit-appearance:none;appearance:none;--seek-pct:0%}
       .seek-bar:disabled{opacity:.4;cursor:not-allowed}
@@ -1274,7 +1279,7 @@
             </div>
             <div class="now-playing" aria-live="polite">
               <div class="now-playing-title" id="nowPlayingTitle"><span class="np-title-inner" id="nowPlayingTitleInner">—</span></div>
-              <div class="now-playing-artist" id="nowPlayingArtist"></div>
+              <div class="now-playing-artist" id="nowPlayingArtist"><span class="np-artist-inner" id="nowPlayingArtistInner"></span></div>
             </div>
             </div>
             <div class="seek-wrap">
@@ -1433,7 +1438,7 @@
     var pct = max > 0 ? Math.max(0, Math.min(100, v / max * 100)) : 0;
     sb.style.setProperty("--seek-pct", pct + "%");
   }
-  /* ---------- 曲名：最大2行・はみ出したらマーキー ---------- */
+  /* ---------- 曲名：1行表示・はみ出したらマーキー（車モードの曲名と同じ動き・速さ） ---------- */
   var npMarqueeAnim = null;
   var npMarqueeGen = 0;
   var npCurrentTitle = null;
@@ -1446,9 +1451,7 @@
     var titleEl = $("nowPlayingTitle"), inner = $("nowPlayingTitleInner");
     if(!titleEl || !inner) return;
     if(!titleEl.clientWidth) return; /* 非表示中は測れない（表示時に refreshNpMarquee で測り直す） */
-    var cs = window.getComputedStyle ? window.getComputedStyle(titleEl) : null;
-    var lh = cs ? (parseFloat(cs.lineHeight) || 27) : 27;
-    if(inner.offsetHeight <= lh * 2 + 2) return; /* 2行以内は静止表示 */
+    if(inner.offsetWidth - titleEl.clientWidth <= 4) return; /* 1行に収まる曲名は静止表示 */
     var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if(reduce){ titleEl.classList.add("is-clamped"); return; }
     titleEl.classList.add("is-marquee");
@@ -1543,11 +1546,120 @@
         evaluateNpTitle(gen);
       });
     });
+    refreshNpArtistMarquee();
   }
   window.addEventListener("resize", function(){
     if(npResizeTimer) clearTimeout(npResizeTimer);
     npResizeTimer = setTimeout(refreshNpMarquee, 220);
   });
+  /* ---------- アーティスト名：1行表示・はみ出したらマーキー（曲名／車モードと同じ動き・速さ） ---------- */
+  var npArtistAnim = null;
+  var npArtistGen = 0;
+  var npCurrentArtist = null;
+  var npArtistEvaluated = false;
+  function stopNpArtistMarquee(){
+    if(npArtistAnim){ try{ npArtistAnim.cancel(); }catch(e){} npArtistAnim = null; }
+  }
+  function evaluateNpArtist(gen){
+    var el = $("nowPlayingArtist"), inner = $("nowPlayingArtistInner");
+    if(!el || !inner) return;
+    if(!el.clientWidth) return; /* 非表示中は測れない（表示時に refreshNpMarquee で測り直す） */
+    if(inner.offsetWidth - el.clientWidth <= 4) return; /* 1行に収まるアーティスト名は静止表示 */
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(reduce){ el.classList.add("is-clamped"); return; }
+    el.classList.add("is-marquee");
+    requestAnimationFrame(function(){
+      if(gen !== npArtistGen) return;
+      var dist = inner.offsetWidth - el.clientWidth;
+      if(dist <= 4){ el.classList.remove("is-marquee"); el.classList.add("is-clamped"); return; }
+      var holdStartMs = 3000; /* 最初に少し（約3秒）止まる */
+      var holdEndMs = 2000;   /* 流れ終わったら少し止まる */
+      var scrollMs = Math.max(2500, Math.round(dist / 30 * 1000)); /* ゆっくり：約30px/秒（曲名・車モードと同じ） */
+      var totalMs = holdStartMs + scrollMs + holdEndMs;
+      var p1 = holdStartMs / totalMs;
+      var p2 = (holdStartMs + scrollMs) / totalMs;
+      if(inner.animate){
+        stopNpArtistMarquee();
+        npArtistAnim = inner.animate([
+          { transform: "translateX(0px)", offset: 0 },
+          { transform: "translateX(0px)", offset: p1 },
+          { transform: "translateX(" + (-dist) + "px)", offset: p2 },
+          { transform: "translateX(" + (-dist) + "px)", offset: 1 }
+        ], { duration: totalMs, iterations: Infinity, easing: "linear" });
+      } else {
+        /* WAAPI非対応時のフォールバック：CSSトランジションで同じリズムを再現 */
+        inner.style.transition = "none";
+        inner.style.transform = "translateX(0px)";
+        var runFallback = function(){
+          if(gen !== npArtistGen) return;
+          inner.style.transition = "none";
+          inner.style.transform = "translateX(0px)";
+          setTimeout(function(){
+            if(gen !== npArtistGen) return;
+            inner.style.transition = "transform " + scrollMs + "ms linear";
+            inner.style.transform = "translateX(" + (-dist) + "px)";
+            setTimeout(function(){
+              if(gen !== npArtistGen) return;
+              setTimeout(runFallback, holdEndMs);
+            }, scrollMs);
+          }, holdStartMs);
+        };
+        runFallback();
+      }
+    });
+  }
+  function setNowPlayingArtist(text){
+    var el = $("nowPlayingArtist"), inner = $("nowPlayingArtistInner");
+    if(!el) return;
+    if(!inner){ el.textContent = text; return; }
+    if(text === npCurrentArtist && inner.textContent === text){
+      if(!npArtistEvaluated && el.clientWidth){
+        npArtistEvaluated = true;
+        var gen0 = npArtistGen;
+        requestAnimationFrame(function(){ if(gen0 === npArtistGen) evaluateNpArtist(gen0); });
+      }
+      return;
+    }
+    npCurrentArtist = text;
+    npArtistEvaluated = false;
+    npArtistGen++;
+    stopNpArtistMarquee();
+    var gen = npArtistGen;
+    el.classList.remove("is-marquee");
+    el.classList.remove("is-clamped");
+    inner.style.transition = "none";
+    inner.style.transform = "";
+    inner.textContent = text;
+    requestAnimationFrame(function(){
+      if(gen !== npArtistGen) return;
+      requestAnimationFrame(function(){
+        if(gen !== npArtistGen) return;
+        npArtistEvaluated = true;
+        evaluateNpArtist(gen);
+      });
+    });
+  }
+  function refreshNpArtistMarquee(){
+    if(npCurrentArtist == null) return;
+    var el = $("nowPlayingArtist"), inner = $("nowPlayingArtistInner");
+    if(!el || !inner) return;
+    npArtistGen++;
+    stopNpArtistMarquee();
+    npArtistEvaluated = false;
+    el.classList.remove("is-marquee");
+    el.classList.remove("is-clamped");
+    inner.style.transition = "none";
+    inner.style.transform = "";
+    var gen = npArtistGen;
+    requestAnimationFrame(function(){
+      if(gen !== npArtistGen) return;
+      requestAnimationFrame(function(){
+        if(gen !== npArtistGen) return;
+        npArtistEvaluated = true;
+        evaluateNpArtist(gen);
+      });
+    });
+  }
   /* ---------- 曲一覧の曲名：はみ出したらマーキー（再生中タイトルと同じ挙動） ---------- */
   /* 行数が多くても重くならないよう、画面に見えている行（＋少し手前）だけを
      IntersectionObserver でアニメーションし、外れた行は止める。 */
@@ -1978,7 +2090,7 @@
       updateMediaSession();
       syncSpectrum();
       setNowPlayingTitle("—");
-      if(artistEl) artistEl.textContent = "";
+      setNowPlayingArtist("");
       if(artEl){ artEl.hidden = true; artEl.removeAttribute("src"); }
       if(artPh) artPh.hidden = false;
       if(seekEl0){ seekEl0.value = 0; seekEl0.max = 0; seekEl0.disabled = true; syncSeekFill(seekEl0); }
@@ -1992,7 +2104,7 @@
     }
     var t = state.result[idx];
     setNowPlayingTitle(t.title || "");
-    if(artistEl) artistEl.textContent = t.artist || "";
+    setNowPlayingArtist(t.artist || "");
     // アートワーク：再生中の曲のサムネイルを大きく表示
     if(artEl){
       if(t.videoId){
@@ -3173,7 +3285,7 @@
     goToStep(3);
   }
 
-  /* ---------- 設定画面：「選択中のプレイリスト」（確認専用）と「その他の操作」 ----------
+  /* ---------- 設定画面：「選択中のプレイリスト」と「その他の操作」 ----------
      「その他の操作」は再生画面から移したもの。対象の曲の並びは、ミックスを作成済みか
      どうかにかかわらず「現在の選択＋ミックス設定」から計算したもの（settingsTracks）を使う */
   var settingsTracks = [];
@@ -3195,10 +3307,19 @@
       }
     }
   }
-  /* 設定画面の「選択中のプレイリスト」：選ばれているプレイリストとその中身の曲を描く（確認専用。ここからは選択を変更しない） */
-  function renderSelectedPlaylists(){
+  /* 設定画面の「選択中のプレイリスト」：選ばれているプレイリストとその中身の曲を描く。
+     曲の行は再生画面の曲一覧と同じく左スワイプで削除でき、消した曲は元のプレイリスト
+     （読み込み済みの曲リスト）から取り除かれる。preserveOpen=true のときは、開いている
+     プレイリストを開いたまま再描画する（曲を消したときに畳まれてしまわないように） */
+  function renderSelectedPlaylists(preserveOpen){
     var box = $("selPlList");
     if(!box) return;
+    var openIds = {};
+    if(preserveOpen){
+      box.querySelectorAll("details.selpl-item[data-selpl-pl]").forEach(function(d){
+        if(d.open) openIds[d.getAttribute("data-selpl-pl")] = true;
+      });
+    }
     var sel = selectedPlaylists();
     if(!sel.length){
       box.innerHTML = '<p class="selpl-empty">選択中のプレイリストはありません</p>';
@@ -3210,17 +3331,32 @@
         ? '<img class="selpl-thumb" src="' + esc(thumb) + '" alt="" loading="lazy" decoding="async">'
         : '<span class="selpl-thumb selpl-thumb-ph" aria-hidden="true">♪</span>';
       var tracksHtml = pl.tracks.map(function(t, i){
-        return '<li class="selpl-track"><span class="no">' + (i + 1) + '</span>' +
+        return '<li class="selpl-track-li" data-selpl-li="' + pl.id + ':' + i + '">' +
+          '<button class="track-del-zone" type="button" data-del-selpl="' + pl.id + ':' + i + '" aria-label="この曲を削除" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>削除</button>' +
+          '<div class="track-row selpl-track"><span class="no">' + (i + 1) + '</span>' +
           '<div class="tt"><div class="title">' + esc(t.title) + '</div>' +
           (t.artist ? '<div class="artist">' + esc(t.artist) + '</div>' : '') + '</div>' +
-          '<span class="dur' + (trackUnknown(t) ? ' dur-unknown' : '') + '">' + (trackUnknown(t) ? "長さ不明" : fmt(t.durationSec)) + '</span></li>';
+          '<span class="dur' + (trackUnknown(t) ? ' dur-unknown' : '') + '">' + (trackUnknown(t) ? "長さ不明" : fmt(t.durationSec)) + '</span></div></li>';
       }).join("");
-      return '<details class="selpl-item"><summary>' + thumbHtml +
+      return '<details class="selpl-item" data-selpl-pl="' + pl.id + '"' + (openIds[pl.id] ? ' open' : '') + '><summary>' + thumbHtml +
         '<span class="selpl-name">' + esc(pl.name) + '</span>' +
         '<span class="selpl-count">' + pl.tracks.length + '曲</span>' +
         '<span class="chev" aria-hidden="true">▾</span></summary>' +
         '<ol class="selpl-tracks">' + tracksHtml + '</ol></details>';
     }).join("");
+  }
+  /* 設定画面の「選択中のプレイリスト」で曲を消す：再生画面の曲一覧と違い、
+     元のプレイリストの曲リストから取り除く。その後のミックス作成・「選ぶ」画面の
+     カードの曲数・下部バーの統計（曲数／合計時間）にもそのまま反映される */
+  function removeSelPlTrack(plId, idx){
+    var pl = null;
+    state.playlists.forEach(function(p){ if(p.id === plId) pl = p; });
+    if(!pl || idx < 0 || idx >= pl.tracks.length) return;
+    pl.tracks.splice(idx, 1);
+    pl._totalsCache = null;
+    renderSelectedPlaylists(true);
+    refreshSettingsActions();
+    if(!updatePlaylistCard(pl)) renderPlaylists();
   }
 
   /* ---------- 3画面の切り替え ---------- */
@@ -4049,7 +4185,8 @@
   /* ---------- 曲一覧：左スワイプで削除（YouTube Music風） ----------
      行を左に引くと下の赤い削除エリアが見える。大きく引いて離すと即削除、
      少し引くとエリアが出たまま止まり、タップで削除（どちらも確認なし）。
-     削除は既存の data-del-result と同じ removeResultTrack の流れを使う。
+     実際の削除処理は行ごとに onDelete で渡す（再生画面は removeResultTrack、
+     設定画面の「選択中のプレイリスト」は removeSelPlTrack）。
      縦方向の動きはスクロールに譲り、横方向だけに反応する。 */
   var SWIPE_ZONE_W = 84;     // 削除エリアの幅
   var SWIPE_DELETE_X = -136; // ここまで引いて離したら即削除
@@ -4071,10 +4208,38 @@
       swipeCloseOpenRow(row);
       if(!row) return;
       var baseX = (swipeOpenRow === row) ? -SWIPE_ZONE_W : 0;
-      swipe = { row: row, startX: e.clientX, startY: e.clientY, baseX: baseX, x: baseX, decided: false, horizontal: false, moved: false };
+      var liDel = row.closest ? row.closest("li[data-result-idx]") : null;
+      var delIdx = liDel ? +liDel.getAttribute("data-result-idx") : -1;
+      swipe = { row: row, startX: e.clientX, startY: e.clientY, baseX: baseX, x: baseX, decided: false, horizontal: false, moved: false,
+        onDelete: delIdx >= 0 ? function(){ removeResultTrack(delIdx); } : null };
     });
     // スワイプ直後のクリックで曲が再生されてしまわないよう止める
     resultListEl.addEventListener("click", function(e){
+      if(swipeBlockClick){ swipeBlockClick = false; e.stopPropagation(); e.preventDefault(); }
+    }, true);
+  }
+  /* 設定画面の「選択中のプレイリスト」の曲も、同じ左スワイプで削除できるようにする。
+     削除先は再生リストではなく元のプレイリスト側（removeSelPlTrack） */
+  var selPlListEl = $("selPlList");
+  if(selPlListEl){
+    selPlListEl.addEventListener("pointerdown", function(e){
+      swipeBlockClick = false;
+      if(e.button !== undefined && e.button > 0) return;
+      if(e.target.closest && e.target.closest(".track-del-zone")) return; // 削除エリアのタップはクリック処理に任せる
+      var row = e.target.closest ? e.target.closest(".track-row") : null;
+      swipeCloseOpenRow(row);
+      if(!row) return;
+      var baseX = (swipeOpenRow === row) ? -SWIPE_ZONE_W : 0;
+      var liDel = row.closest ? row.closest("li[data-selpl-li]") : null;
+      var delFn = null;
+      if(liDel){
+        var parts = liDel.getAttribute("data-selpl-li").split(":");
+        var delPlId = +parts[0], delTrIdx = +parts[1];
+        delFn = function(){ removeSelPlTrack(delPlId, delTrIdx); };
+      }
+      swipe = { row: row, startX: e.clientX, startY: e.clientY, baseX: baseX, x: baseX, decided: false, horizontal: false, moved: false, onDelete: delFn };
+    });
+    selPlListEl.addEventListener("click", function(e){
       if(swipeBlockClick){ swipeBlockClick = false; e.stopPropagation(); e.preventDefault(); }
     }, true);
   }
@@ -4111,10 +4276,8 @@
     }
     if(s.moved) swipeBlockClick = true;
     if(commit && s.x <= SWIPE_DELETE_X){
-      var li = s.row.closest ? s.row.closest("li[data-result-idx]") : null;
-      var idx = li ? +li.getAttribute("data-result-idx") : -1;
       if(swipeOpenRow === s.row) swipeOpenRow = null;
-      if(idx >= 0){ removeResultTrack(idx); }
+      if(s.onDelete) s.onDelete();
       return;
     }
     if(s.x <= -SWIPE_ZONE_W / 2){
@@ -4220,6 +4383,8 @@
 
   // delegation for dynamic buttons
   document.addEventListener("click", function(e){
+    var dsp = e.target.closest ? e.target.closest("[data-del-selpl]") : null;
+    if(dsp){ var dparts = dsp.getAttribute("data-del-selpl").split(":"); removeSelPlTrack(+dparts[0], +dparts[1]); return; }
     var exb = e.target.closest ? e.target.closest("[data-exclude-vid]") : null;
     if(exb){
       var exIdx = +exb.getAttribute("data-exclude-idx");
