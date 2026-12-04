@@ -2751,9 +2751,11 @@
   });
   var READ_SCOPE = "https://www.googleapis.com/auth/youtube.readonly";
   var WRITE_SCOPE = "https://www.googleapis.com/auth/youtube";
+  var LS_TOKEN_KEY = "ytmixer_auth";   // 保存するアクセストークン＋有効期限のキー
+  var TOKEN_MARGIN_MS = 5 * 60 * 1000; // 期限までこの時間より余裕があれば「まだ有効」とみなす
   var auth = {
     clientId: EMBEDDED_CLIENT_ID,
-    token: null,        // アクセストークン（メモリ内のみ・保存しない）
+    token: null,        // アクセストークン（localStorageにも保存し、開き直しても復帰できる）
     scope: "",          // 付与済みスコープ
     tokenClient: null,
     pending: null,      // ログイン後に実行する処理 {scope, onOk}
@@ -3459,44 +3461,154 @@
     document.body.classList.add("gate-mode");
     window.scrollTo(0, 0);
   }
-  function requestToken(scope, onOk){
-    if(!auth.clientId){ showStatus("ログインの準備ができていません"); return; }
-    if(!gisReady()){ showStatus("Googleログインの読み込み中です。数秒待ってからもう一度押してください"); return; }
-    auth.pending = { scope: scope, onOk: onOk };
+  /* ---------- アクセストークンの保存・復帰・サイレント更新 ----------
+     取得したトークンと有効期限を localStorage に保存する。アプリを開いたとき、
+     保存済みトークンがまだ有効（期限まで余裕がある）ならログイン画面を出さずに
+     そのまま復帰する。期限が近い／切れた場合は、Google Identity Services の
+     トークンクライアントを prompt なしで呼び直し、ユーザーの操作なしに
+     新しいトークンを取得する（サイレント更新）。失敗したときだけログイン画面へ戻す */
+  function saveAuthToken(token, scope, expiresInSec){
+    try{
+      localStorage.setItem(LS_TOKEN_KEY, JSON.stringify({
+        token: token,
+        scope: scope || "",
+        expiresAt: Date.now() + ((typeof expiresInSec === "number" && expiresInSec > 0) ? expiresInSec : 3600) * 1000
+      }));
+    }catch(e){ /* 保存できなくても動作は続行 */ }
+  }
+  function loadSavedAuth(){
+    try{
+      var d = JSON.parse(localStorage.getItem(LS_TOKEN_KEY) || "null");
+      if(!d || !d.token || typeof d.expiresAt !== "number") return null;
+      return d;
+    }catch(e){ return null; }
+  }
+  function clearSavedAuth(){
+    try{ localStorage.removeItem(LS_TOKEN_KEY); }catch(e){ /* 消せなくても動作は続行 */ }
+  }
+  /* 保存済みトークンがまだ余裕を持って有効なら、メモリへ読み込んで true を返す */
+  function restoreSavedToken(){
+    var saved = loadSavedAuth();
+    if(saved && saved.expiresAt - Date.now() > TOKEN_MARGIN_MS){
+      auth.token = saved.token;
+      auth.scope = saved.scope || READ_SCOPE;
+      setBadge(true, "ログイン中");
+      return true;
+    }
+    return false;
+  }
+  /* セッション切れ：保存したトークンも消して、ログイン画面へ戻す */
+  function expireSession(){
+    auth.token = null; auth.scope = "";
+    clearSavedAuth();
+    setBadge(false, "要ログイン");
+    showGate();
+    showStatus("ログインの有効期限が切れました。もう一度ログインしてください");
+  }
+  function requestToken(scope, onOk, opts){
+    opts = opts || {};
+    var silent = !!opts.silent;
+    if(!auth.clientId){
+      if(silent){ if(opts.onFail) opts.onFail(); return; }
+      showStatus("ログインの準備ができていません"); return;
+    }
+    if(!gisReady()){
+      if(silent){ if(opts.onFail) opts.onFail(); return; }
+      showStatus("Googleログインの読み込み中です。数秒待ってからもう一度押してください"); return;
+    }
+    auth.pending = { scope: scope, onOk: onOk, onFail: opts.onFail || null, silent: silent };
     // スコープごとにクライアントを作り直す（読み取り用／保存用で許可が違うため）
     auth.tokenClient = google.accounts.oauth2.initTokenClient({
       client_id: auth.clientId,
       scope: scope,
       callback: onTokenResponse,
-      error_callback: function(){ auth.pending = null; showStatus("ログインがキャンセルされたか、失敗しました"); }
+      error_callback: function(){
+        var p = auth.pending; auth.pending = null;
+        if(p && p.silent){ if(p.onFail) p.onFail(); return; }
+        showStatus("ログインがキャンセルされたか、失敗しました");
+      }
     });
-    auth.tokenClient.requestAccessToken({});
+    // サイレント更新では prompt を出さず、ユーザーの操作なしに取り直す
+    auth.tokenClient.requestAccessToken(silent ? { prompt: "" } : {});
   }
   function onTokenResponse(resp){
     var pending = auth.pending; auth.pending = null;
     if(!resp || resp.error || !resp.access_token){
+      if(pending && pending.silent){ if(pending.onFail) pending.onFail(); return; }
       showStatus("ログインできませんでした。ブラウザ（Chrome等）で開いているか確認してください");
       return;
     }
     auth.token = resp.access_token;
     auth.scope = resp.scope || (pending ? pending.scope : READ_SCOPE);
+    saveAuthToken(resp.access_token, auth.scope, resp.expires_in);
     setBadge(true, "ログイン中");
-    enterApp();
+    // ログイン画面からの遷移のときだけ本体へ入る（利用中のサイレント更新で画面を巻き戻さない）
+    var wasGate = !$("gateView").hidden;
+    if(wasGate) enterApp();
     if(pending && pending.onOk) pending.onOk();
-    else loadMyPlaylists();
+    else if(wasGate) loadMyPlaylists();
+  }
+  /* サイレント更新を Promise で返す（401 の再試行・画面復帰時の更新で共用。同時実行は1回にまとめる） */
+  var silentRefreshInFlight = null;
+  function refreshTokenSilently(){
+    if(silentRefreshInFlight) return silentRefreshInFlight;
+    var p = new Promise(function(resolve){
+      requestToken(READ_SCOPE, function(){ resolve(true); }, { silent: true, onFail: function(){ resolve(false); } });
+    });
+    silentRefreshInFlight = p;
+    p.then(function(){ if(silentRefreshInFlight === p) silentRefreshInFlight = null; });
+    return p;
+  }
+  /* GIS の読み込み完了を少し待つ（起動直後のサイレント更新用） */
+  function waitForGis(cb){
+    var tries = 0;
+    (function check(){
+      if(gisReady() || ++tries > 25){ cb(); return; }
+      setTimeout(check, 200);
+    })();
+  }
+  /* 起動時：保存済みトークンでログイン状態を復帰する */
+  function tryRestoreSession(){
+    if(!loadSavedAuth()) return; // 保存が無ければ従来どおりログイン画面のまま
+    if(restoreSavedToken()){
+      enterApp();
+      loadMyPlaylists();
+      return;
+    }
+    // 期限切れ・間近な保存がある場合は裏で静かに取り直し、成功したらそのまま入る。
+    // 失敗したら保存を消し、ログイン画面のままにする
+    waitForGis(function(){
+      requestToken(READ_SCOPE, loadMyPlaylists, { silent: true, onFail: function(){ clearSavedAuth(); } });
+    });
   }
   function ensureToken(scope, onOk){
     var needWrite = scope === WRITE_SCOPE;
     if(auth.token && (!needWrite || hasWriteScope())){ onOk(); return; }
+    if(!needWrite && !auth.token){
+      if(restoreSavedToken()){ onOk(); return; }
+      // まず操作なしのサイレント更新を試し、ダメなときだけ通常のログイン表示へ進む
+      requestToken(scope, onOk, { silent: true, onFail: function(){ requestToken(scope, onOk); } });
+      return;
+    }
     requestToken(scope, onOk);
   }
   function apiFetch(path, options){
-    options = options || {};
-    options.headers = Object.assign({}, options.headers || {}, { "Authorization": "Bearer " + auth.token });
-    return fetch("https://www.googleapis.com/youtube/v3/" + path, options).then(function(res){
+    return apiFetchInternal(path, options || {}, false);
+  }
+  function apiFetchInternal(path, options, retried){
+    var headers = Object.assign({}, options.headers || {}, { "Authorization": "Bearer " + auth.token });
+    var opts = Object.assign({}, options, { headers: headers });
+    return fetch("https://www.googleapis.com/youtube/v3/" + path, opts).then(function(res){
       if(res.status === 401){
-        auth.token = null;
-        setBadge(false, "要ログイン");
+        if(!retried){
+          // 期限切れの可能性があるので、裏で静かに取り直して1回だけ再試行する
+          return refreshTokenSilently().then(function(ok){
+            if(ok) return apiFetchInternal(path, options, true);
+            expireSession();
+            throw new Error("ログインの有効期限が切れました。もう一度ログインしてください");
+          });
+        }
+        expireSession();
         throw new Error("ログインの有効期限が切れました。もう一度ログインしてください");
       }
       return res.json().then(function(data){
@@ -3878,6 +3990,7 @@
       google.accounts.oauth2.revoke(auth.token, function(){});
     }
     auth.token = null; auth.scope = ""; auth.myPlaylists = []; auth.importedIds = {}; auth.channelTitle = "";
+    clearSavedAuth(); // 保存したトークンも必ず消す（次回開いたときに自動で戻らないように）
     state.playlists = [];
     state.result = [];
     setBadge(false, "未ログイン");
@@ -5127,7 +5240,21 @@
     b.addEventListener("click", function(){ setSleepTimer(+b.getAttribute("data-sleep") || 0); });
   });
 
+  /* 画面が再び表示されたタイミングでも、トークンの期限が近ければ裏で静かに取り直す。
+     取り直しに失敗した場合のみログイン画面へ戻す */
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState !== "visible") return;
+    if(!$("gateView").hidden) return; // ログイン画面では何もしない
+    var saved = loadSavedAuth();
+    if(!saved) return;
+    if(saved.expiresAt - Date.now() > TOKEN_MARGIN_MS) return; // まだ余裕がある
+    refreshTokenSilently().then(function(ok){
+      if(!ok) expireSession();
+    });
+  });
+
   syncLoopBtn();
+  tryRestoreSession(); // 保存済みトークンがあれば、ログイン画面を出さずに復帰する
   refreshGroupChipOrder(); // 初回表示も、保存済みの重み順でプルダウンを並べる
   renderPlaylists();
   renderHiddenList();
