@@ -732,6 +732,8 @@
       .tracklist li.dragging{z-index:6}
       .tracklist li.dragging .track-row{box-shadow:0 8px 20px rgba(0,0,0,.28);background:var(--surface)}
       .tracklist li.drop-target{box-shadow:inset 0 3px 0 var(--red)}
+      /* 最後尾への挿入を示す目印は、最後の行の下に線を出す */
+      .tracklist li.drop-target-below{box-shadow:inset 0 -3px 0 var(--red)}
       /* 再生できないときの大きな案内 */
       .no-play-box{
         border:1.5px solid var(--line);border-radius:var(--radius);background:var(--bg);
@@ -4272,6 +4274,32 @@
   var pShuffle = $("playerShuffleBtn");
   if(pShuffle) pShuffle.addEventListener("click", function(){
     if(state.result.length < 2){ showStatus("シャッフルできる曲がありません"); return; }
+    if(ytPlayer && playerStarted){
+      /* 再生中・一時停止中に押したときは、今の曲を止めたり先頭曲を頭出ししたりしない。
+         現在の曲と再生位置・再生／一時停止状態は preservePlayback 経由で引き継ぎ、
+         シャッフルするのは現在の曲より後ろの曲だけにする。
+         現在の曲が最後の場合は、現在の曲を先頭に置いて残りをシャッフルする
+         （今の曲自体は読み込み直さず、そのまま流れ続ける） */
+      var curIdx = currentResultIdx();
+      var curTrack = curIdx > -1 ? state.result[curIdx] : null;
+      if(curTrack){
+        preservePlayback = {
+          track: curTrack,
+          pos: playerPos,
+          started: playerStarted,
+          playing: playerIsPlaying
+        };
+        if(curIdx >= state.result.length - 1){
+          state.result = [curTrack].concat(shuffleArr(state.result.slice(0, curIdx)));
+        } else {
+          state.result = state.result.slice(0, curIdx + 1).concat(shuffleArr(state.result.slice(curIdx + 1)));
+        }
+        renderResult();
+        showStatus("結果をシャッフルしました");
+        return;
+      }
+    }
+    /* まだ再生を開始していない場合は従来どおり全体をシャッフルする */
     state.result = shuffleArr(state.result);
     renderResult();
     showStatus("結果をシャッフルしました");
@@ -4582,9 +4610,28 @@
       var rr = r.getBoundingClientRect();
       if(rr.top + window.scrollY + rr.height / 2 < center) target++;
     }
+    /* 端まで引いたときは、中央同士の比較では届かない端の位置にする。
+       行の高さがそろっていると、一番下では掴んだ行の中央と最後の行の中央が
+       ちょうど重なって「未満」判定から漏れ、最後に入らないため */
+    if(dy <= minDy) target = 0;
+    else if(dy >= maxDy) target = rows.length - 1;
     trackDrag.targetIdx = target;
+    /* 移動先の目印は実際の挿入位置に合わせる：挿入位置の直後になる行の上に線を出し、
+       最後尾への挿入なら最後の行の下に線を出す（最初なら最初の行の上になる） */
     for(var j = 0; j < rows.length; j++){
-      rows[j].classList.toggle("drop-target", target !== trackDrag.fromIdx && +rows[j].getAttribute("data-result-idx") === target);
+      rows[j].classList.remove("drop-target");
+      rows[j].classList.remove("drop-target-below");
+    }
+    if(target !== trackDrag.fromIdx && rows.length > 1){
+      if(target >= rows.length - 1){
+        var lastRow = rows[rows.length - 1] === trackDrag.li ? rows[rows.length - 2] : rows[rows.length - 1];
+        if(lastRow) lastRow.classList.add("drop-target-below");
+      } else {
+        /* 下へ動かすときは、取り除いた分だけ挿入位置の直後の行が1つ先になる */
+        var afterIdx = target > trackDrag.fromIdx ? target + 1 : target;
+        var afterRow = resultListEl.querySelector('li[data-result-idx="' + afterIdx + '"]');
+        if(afterRow) afterRow.classList.add("drop-target");
+      }
     }
   }
   function trackDragAutoScrollStart(){
@@ -4623,7 +4670,7 @@
     d.li.classList.remove("dragging");
     d.li.style.transform = "";
     d.li.style.zIndex = "";
-    if(resultListEl) resultListEl.querySelectorAll("li.drop-target").forEach(function(li){ li.classList.remove("drop-target"); });
+    if(resultListEl) resultListEl.querySelectorAll("li.drop-target, li.drop-target-below").forEach(function(li){ li.classList.remove("drop-target"); li.classList.remove("drop-target-below"); });
     suppressTrackClickUntil = Date.now() + 400; // ドラッグ直後のクリックで曲が再生されてしまわないようにする
     if(commit) reorderResultTrack(d.fromIdx, d.targetIdx);
   }
