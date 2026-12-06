@@ -408,9 +408,16 @@
       .filter-fold>summary .chev{margin-left:auto;flex:none;width:28px;height:28px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted);transition:transform .18s ease}
       .filter-fold[open]>summary .chev{transform:rotate(180deg)}
       .filter-fold .group-bar{margin:0;padding:2px 12px 12px}
+      /* 見出し行に常に見える「＋フォルダ」ボタン（収納を開かなくてもフォルダ作成の入口が分かるように） */
+      .fold-new-btn{
+        margin-left:auto;flex:none;min-height:34px;padding:5px 13px;border-radius:999px;
+        border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
+        font-size:12.5px;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer;
+      }
+      .fold-new-btn:active{transform:scale(.96)}
+      .filter-fold>summary .fold-new-btn + .chev{margin-left:0}
       /* 表示形式の切替（カード／名前だけ）：並び替えと同じ収納の中に置く2択ボタン */
-      .view-mode-label{font-size:12.5px;font-weight:800;color:var(--muted);margin:10px 0 0}
-      .view-toggle{display:flex;gap:6px;margin-top:5px}
+      .view-toggle{display:flex;gap:6px;margin-top:8px}
       .view-toggle button{
         flex:1;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);
         border-radius:10px;padding:7px 4px;cursor:pointer;min-height:38px;
@@ -541,6 +548,21 @@
       .sleep-btn:active{transform:scale(.97)}
       .sleep-btn[aria-checked="true"]{border-color:var(--red);background:var(--red-soft);box-shadow:inset 0 0 0 1px var(--red)}
       .sleep-left{margin:6px 0 0;font-size:12.5px;color:var(--muted)}
+
+      /* 車モードの歌詞のズレ調整（プロセカの速度調整風：左「−」／中央に現在値／右「＋」のステッパー） */
+      .offset-stepper{display:flex;align-items:stretch;gap:10px}
+      .offset-btn{
+        flex:none;width:56px;min-height:48px;border-radius:12px;cursor:pointer;
+        border:1.5px solid var(--line);background:var(--bg);color:var(--ink);
+        font-size:24px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center;
+      }
+      .offset-btn:active{transform:scale(.95)}
+      .offset-btn:disabled{opacity:.32;cursor:not-allowed;transform:none}
+      .offset-value{
+        flex:1;display:flex;align-items:center;justify-content:center;text-align:center;
+        border:1.5px solid var(--line);border-radius:12px;background:var(--bg);
+        font-size:16px;font-weight:800;line-height:1.3;padding:6px 8px;
+      }
 
       /* 保存したミックス（「選ぶ」画面の収納式エリア内） */
       .saved-mix-body{padding:10px 18px 16px}
@@ -699,6 +721,17 @@
       .tt .artist .src{color:var(--ink-2)}
       .dur{font-family:"Archivo",sans-serif;font-size:12.5px;color:var(--muted);flex:none}
       .mini-link{flex:none;font-size:12.5px;font-weight:700;text-decoration:none;padding:12px 6px}
+      /* 曲一覧：並び替え用ドラッグハンドル（≡）。ここだけ縦スクロールを受け付けず、ドラッグ専用にする */
+      .track-drag-handle{
+        flex:none;width:40px;min-height:42px;margin:-6px -4px -6px 0;padding:0;
+        background:none;border:0;color:var(--muted);cursor:grab;
+        font-size:19px;line-height:1;display:flex;align-items:center;justify-content:center;
+        touch-action:none;-webkit-tap-highlight-color:transparent;
+      }
+      .track-drag-handle:active{cursor:grabbing;color:var(--ink)}
+      .tracklist li.dragging{z-index:6}
+      .tracklist li.dragging .track-row{box-shadow:0 8px 20px rgba(0,0,0,.28);background:var(--surface)}
+      .tracklist li.drop-target{box-shadow:inset 0 3px 0 var(--red)}
       /* 再生できないときの大きな案内 */
       .no-play-box{
         border:1.5px solid var(--line);border-radius:var(--radius);background:var(--bg);
@@ -1193,9 +1226,9 @@
           <div id="ytListWrap"></div>
 
           <section class="card" aria-labelledby="listH">
-            <h2 id="listH"><span class="dot"></span>プレイリスト<span class="pl-head-actions" id="plHeadActions" hidden><button class="pl-head-btn" type="button" id="selectAllBtn">全選択</button><button class="pl-head-btn" type="button" id="deselectAllBtn">全解除</button></span></h2>
+            <h2 id="listH"><span class="pl-head-actions" id="plHeadActions" hidden><button class="pl-head-btn" type="button" id="selectAllBtn">全選択</button><button class="pl-head-btn" type="button" id="deselectAllBtn">全解除</button></span></h2>
             <details class="filter-fold" id="filterFold" hidden>
-              <summary><span id="filterSummary">フォルダ：すべて ・ 並び替え：デフォルト ・ 表示：カード</span><span class="chev" aria-hidden="true">▾</span></summary>
+              <summary><span id="filterSummary">すべて ・ デフォルト ・ カード</span><button class="fold-new-btn" type="button" id="foldNewFolderBtn">＋フォルダ</button><span class="chev" aria-hidden="true">▾</span></summary>
               <div class="group-bar" id="groupBar" hidden>
               <div class="group-picker">
                 <select id="groupSelect" aria-label="フォルダで絞り込み"></select>
@@ -1206,7 +1239,6 @@
                   <option value="countAsc">曲数が少ない順</option>
                 </select>
               </div>
-              <p class="view-mode-label">表示形式</p>
               <div class="view-toggle" role="radiogroup" aria-label="表示形式">
                 <button type="button" role="radio" data-plview="card" aria-checked="true">カード</button>
                 <button type="button" role="radio" data-plview="name" aria-checked="false">名前だけ</button>
@@ -1236,7 +1268,7 @@
           </section>
 
           <details class="card hidden-fold" id="libraryFold">
-            <summary><span class="dot"></span>保存・除外・非表示<span class="chev" aria-hidden="true">▾</span></summary>
+            <summary><span class="dot"></span>保存・管理<span class="chev" aria-hidden="true">▾</span></summary>
             <div class="lib-section" id="savedMixFold">
               <h3 class="lib-head">保存したミックス <span id="savedMixCount">0</span>件</h3>
               <div class="saved-mix-body">
@@ -1290,8 +1322,11 @@
         <section class="card" aria-labelledby="carLyricsH">
           <h2 id="carLyricsH"><span class="dot"></span>車モードの歌詞のズレ</h2>
           <p class="sub">Bluetoothの遅れで、車の中で歌詞の表示と聞こえる曲がずれることがあります。車モードの歌詞表示だけ、タイミングをずらして合わせられます。</p>
-          <label class="f" for="carLyricsOffsetSelect">歌詞表示のタイミング</label>
-          <select id="carLyricsOffsetSelect"></select>
+          <div class="offset-stepper">
+            <button class="offset-btn" type="button" id="carOffsetMinus" aria-label="歌詞表示を早める">−</button>
+            <div class="offset-value" id="carOffsetValue" aria-live="polite">0.0秒 ずれなし</div>
+            <button class="offset-btn" type="button" id="carOffsetPlus" aria-label="歌詞表示を遅らせる">＋</button>
+          </div>
           <p class="hint">通常画面の歌詞や再生位置には影響しません。</p>
         </section>
 
@@ -1465,6 +1500,7 @@
   var seekDragging = false;
   var seekTrackIdx = -1;
   var preservePlayback = null; // 曲削除などでリストを作り直すとき、再生中の曲を引き継ぐための保留情報 {track,pos,started,playing}
+  var tlScrollSuppressUntil = 0; // 手動並び替え直後など、一時的に「再生中の曲へ寄せる」自動スクロールを止める期限（ユーザーが見ていた位置を保つため）
   var pendingMixAutoplay = false; // 「次へ」のタップをきっかけに自動再生するための保留フラグ（プレイヤーの準備ができ次第、消費して先頭の曲から再生する）
   var bgResumeWanted = false;  // アプリ切替で隠れる直前まで再生していたか（復帰時の自動再開用）
   var bgUserPaused = false;    // ロック画面などから明示的に止められたか（その場合は自動再開しない）
@@ -1835,6 +1871,7 @@
      中央ではなく上の方（block:"start"＋行の scroll-margin 分の余白）に来るようにする。
      一覧が開いているときだけ動く */
   function scrollTracklistToPlaying(){
+    if(Date.now() < tlScrollSuppressUntil) return; // 並び替え直後は、見ていた位置を勝手に再生中の曲へ戻さない
     var fold = $("tracklistFold");
     if(!fold || fold.hidden || !fold.open) return;
     var li = document.querySelector("#resultList li.is-playing");
@@ -2700,14 +2737,12 @@
       if(!g) return;
       html += '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>';
     });
-    // 末尾に「＋新しいフォルダ」：選ぶとその場で名前入力が出る（独立ボタンは廃止）
-    html += '<option value="__new__">＋新しいフォルダ</option>';
-    // 収納の見出しには、現在の絞り込みと並び順の要約だけを見せる
+    // 収納の見出しには、現在の絞り込み・並び順・表示形式の「値だけ」を短く並べる（ラベルは付けない）
     var sumEl = $("filterSummary");
     if(sumEl){
       var fg = currentFilterGroup();
       var fLabel = activeGroupFilter === "all" ? "すべて" : (activeGroupFilter === "none" ? "未分類" : (fg ? fg.name : "すべて"));
-      sumEl.textContent = "フォルダ：" + fLabel + " ・ 並び替え：" + (SORT_LABELS[plSortMode] || "デフォルト") + " ・ 表示：" + (PLVIEW_LABELS[plViewMode] || "カード");
+      sumEl.textContent = fLabel + " ・ " + (SORT_LABELS[plSortMode] || "デフォルト") + " ・ " + (PLVIEW_LABELS[plViewMode] || "カード");
     }
     var selEl = $("groupSelect");
     if(selEl){
@@ -2838,12 +2873,6 @@
     if(!bar) return;
     var groupSel = $("groupSelect");
     if(groupSel) groupSel.addEventListener("change", function(){
-      if(groupSel.value === "__new__"){
-        // 「＋新しいフォルダ」を選んだら、選択は元の絞り込みに戻して名前入力だけ出す
-        groupSel.value = activeGroupFilter;
-        openGroupCreateForm();
-        return;
-      }
       activeGroupFilter = groupSel.value || "all";
       closeAssignPanel();
       closeGroupForms();
@@ -2916,6 +2945,20 @@
       closeGroupForms();
       renderGroupBar();
       renderPlaylists();
+    });
+  })();
+  /* 見出し行の「＋フォルダ」ボタン：収納の見出しに常に見えるフォルダ作成の入口。
+     押しても見出し自体の開閉はさせず、収納を開いてその場に名前入力を出す
+     （作成しても絞り込みは切り替わらないのは従来どおり） */
+  (function bindFoldNewFolderBtn(){
+    var btn = $("foldNewFolderBtn");
+    if(!btn) return;
+    btn.addEventListener("click", function(e){
+      e.preventDefault(); // ボタンは <summary> の中にあるので、見出しの開閉として扱わせない
+      e.stopPropagation();
+      var fold = $("filterFold");
+      if(fold) fold.open = true;
+      openGroupCreateForm();
     });
   })();
   /* ---------- 前回のミックス方法を覚える（並び順＋重複除去のオン／オフ） ---------- */
@@ -3676,6 +3719,7 @@
         (playable ? '' : '<span class="unplayable-badge">再生対象外（URLなし）</span>') + '</div>' +
         '<span class="dur' + (trackUnknown(t) ? ' dur-unknown' : '') + '">' + (trackUnknown(t) ? "長さ不明" : fmt(t.durationSec)) + '</span>' +
         '<a class="mini-link" href="https://music.youtube.com/search?q=' + q + '" target="_blank" rel="noopener">YT Music ↗</a>' +
+        '<button class="track-drag-handle" type="button" data-drag-handle aria-label="ドラッグで並び替え" title="ドラッグで並び替え">≡</button>' +
         '</div>' +
         (playable ? '<span class="track-excl-overlay"><button class="track-excl-btn" type="button" data-exclude-vid="' + esc(t.videoId) + '" data-exclude-idx="' + i + '">今後この曲を入れない</button></span>' : '') +
       '</li>';
@@ -4320,7 +4364,7 @@
   // 再生リストの曲をタップしたら、その曲から再生
   var resultListEl = $("resultList");
   if(resultListEl) resultListEl.addEventListener("click", function(e){
-    if(e.target.closest && (e.target.closest("[data-del-result]") || e.target.closest("[data-exclude-vid]") || e.target.closest("a"))) return;
+    if(e.target.closest && (e.target.closest("[data-del-result]") || e.target.closest("[data-exclude-vid]") || e.target.closest("[data-drag-handle]") || e.target.closest("a"))) return;
     if(Date.now() < suppressTrackClickUntil) return; // 長押し直後のタップは再生として扱わない
     var liAny = e.target.closest ? e.target.closest("li[data-result-idx]") : null;
     if(liAny && liAny.classList.contains("excl-armed")){ liAny.classList.remove("excl-armed"); return; } // 除外ボタン表示中の行へのタップは閉じるだけ
@@ -4375,6 +4419,7 @@
     resultListEl.addEventListener("pointerdown", function(e){
       swipeBlockClick = false;
       if(e.button !== undefined && e.button > 0) return;
+      if(e.target.closest && e.target.closest("[data-drag-handle]")) return; // ハンドルのドラッグは並び替え側で処理する（スワイプ削除と競合させない）
       if(e.target.closest && e.target.closest(".track-del-zone")) return; // 削除エリアのタップはクリック処理に任せる
       var row = e.target.closest ? e.target.closest(".track-row") : null;
       swipeCloseOpenRow(row);
@@ -4474,7 +4519,7 @@
   if(resultListEl){
     resultListEl.addEventListener("pointerdown", function(e){
       if(e.button != null && e.button > 0) return;
-      if(e.target.closest && e.target.closest("[data-exclude-vid]")) return; // 除外ボタンの上では始めない
+      if(e.target.closest && (e.target.closest("[data-exclude-vid]") || e.target.closest("[data-drag-handle]"))) return; // 除外ボタン／並び替えハンドルの上では始めない
       var li = e.target.closest ? e.target.closest("li[data-result-idx]") : null;
       if(!li) return;
       if(li.classList.contains("excl-armed")) return; // 表示中の行はタップで閉じる（クリック側で処理）
@@ -4502,6 +4547,116 @@
       if(e.target.closest && e.target.closest("#resultList")) return;
       disarmExcludeOverlays();
     });
+  }
+
+  /* ---------- 曲一覧：ハンドル（≡）のドラッグで再生順を手動で並び替え ----------
+     ハンドルを掴んだ行だけが指に付いて上下に動き、掴んだ行の中央を越えた行の位置が
+     移動先になる（移動先の行には上端に目印を付ける）。離したところで state.result の
+     並びを入れ替える。効くのは現在の再生キューだけで、元のプレイリストは変えない。
+     再生中の曲を動かしても再生は止めない：削除のときと同じ preservePlayback 経由で
+     引き継ぎ、再生中インデックスは新しい位置に合わせて更新される（次へ／前へ／
+     自動送りも新しい順序に従う）。並び替え直後は一覧の表示位置を再生中の曲へ
+     寄せず、ユーザーが操作していた場所を保つ（tlScrollSuppressUntil）。
+     指が画面の端に近づいたら自動でスクロールする。ハンドル以外から始めた操作
+     （タップ再生／左スワイプ削除／長押し除外）とは競合させない */
+  var trackDrag = null; // {li, fromIdx, targetIdx, startPageY, pointerY, top, height}
+  var trackDragScrollTimer = null;
+  function updateTrackDrag(){
+    if(!trackDrag || !resultListEl) return;
+    var dy = (trackDrag.pointerY + window.scrollY) - trackDrag.startPageY;
+    var listRect = resultListEl.getBoundingClientRect();
+    var listTop = listRect.top + window.scrollY;
+    var listBottom = listRect.bottom + window.scrollY;
+    var minDy = listTop - trackDrag.top;
+    var maxDy = listBottom - (trackDrag.top + trackDrag.height);
+    if(dy < minDy) dy = minDy;
+    if(dy > maxDy) dy = maxDy;
+    trackDrag.li.style.transform = "translateY(" + dy + "px)";
+    // 掴んだ行の中央が他の行の中央より下にある数＝移動先の位置
+    var center = trackDrag.top + trackDrag.height / 2 + dy;
+    var target = 0;
+    var rows = resultListEl.children;
+    for(var i = 0; i < rows.length; i++){
+      var r = rows[i];
+      if(r === trackDrag.li) continue;
+      var rr = r.getBoundingClientRect();
+      if(rr.top + window.scrollY + rr.height / 2 < center) target++;
+    }
+    trackDrag.targetIdx = target;
+    for(var j = 0; j < rows.length; j++){
+      rows[j].classList.toggle("drop-target", target !== trackDrag.fromIdx && +rows[j].getAttribute("data-result-idx") === target);
+    }
+  }
+  function trackDragAutoScrollStart(){
+    trackDragAutoScrollStop();
+    trackDragScrollTimer = setInterval(function(){
+      if(!trackDrag) return;
+      var y = trackDrag.pointerY, h = window.innerHeight, step = 0;
+      if(y < 84) step = -16;
+      else if(y > h - 84) step = 16;
+      if(step){ window.scrollBy(0, step); updateTrackDrag(); }
+    }, 16);
+  }
+  function trackDragAutoScrollStop(){
+    if(trackDragScrollTimer){ clearInterval(trackDragScrollTimer); trackDragScrollTimer = null; }
+  }
+  function reorderResultTrack(fromIdx, toIdx){
+    if(fromIdx === toIdx || fromIdx < 0 || toIdx < 0 || fromIdx >= state.result.length || toIdx >= state.result.length) return;
+    if(ytPlayer && playerStarted){
+      var curIdx = currentResultIdx();
+      preservePlayback = {
+        track: curIdx > -1 ? state.result[curIdx] : null,
+        pos: playerPos,
+        started: playerStarted,
+        playing: playerIsPlaying
+      };
+    }
+    var item = state.result.splice(fromIdx, 1)[0];
+    state.result.splice(toIdx, 0, item);
+    tlScrollSuppressUntil = Date.now() + 900; // 再描画に伴う「再生中の曲へ寄せる」スクロールを抑え、見ていた位置を保つ
+    renderResult();
+  }
+  function trackDragFinish(commit){
+    if(!trackDrag) return;
+    var d = trackDrag; trackDrag = null;
+    trackDragAutoScrollStop();
+    d.li.classList.remove("dragging");
+    d.li.style.transform = "";
+    d.li.style.zIndex = "";
+    if(resultListEl) resultListEl.querySelectorAll("li.drop-target").forEach(function(li){ li.classList.remove("drop-target"); });
+    suppressTrackClickUntil = Date.now() + 400; // ドラッグ直後のクリックで曲が再生されてしまわないようにする
+    if(commit) reorderResultTrack(d.fromIdx, d.targetIdx);
+  }
+  if(resultListEl){
+    resultListEl.addEventListener("pointerdown", function(e){
+      var handle = e.target.closest ? e.target.closest("[data-drag-handle]") : null;
+      if(!handle) return;
+      if(e.button != null && e.button > 0) return;
+      var li = handle.closest ? handle.closest("li[data-result-idx]") : null;
+      if(!li) return;
+      e.preventDefault();
+      trackLpCancel();         // 長押し（除外登録）のタイマーは止める
+      swipeCloseOpenRow(null); // スワイプで開いたままの削除エリアは閉じる
+      disarmExcludeOverlays();
+      var rect = li.getBoundingClientRect();
+      var idx = +li.getAttribute("data-result-idx");
+      trackDrag = {
+        li: li, fromIdx: idx, targetIdx: idx,
+        startPageY: e.clientY + window.scrollY, pointerY: e.clientY,
+        top: rect.top + window.scrollY, height: rect.height
+      };
+      li.classList.add("dragging");
+      li.style.zIndex = "6";
+      li.style.transform = "translateY(0px)";
+      trackDragAutoScrollStart();
+    });
+    window.addEventListener("pointermove", function(e){
+      if(!trackDrag) return;
+      trackDrag.pointerY = e.clientY;
+      updateTrackDrag();
+    }, { passive: true });
+    window.addEventListener("pointerup", function(){ trackDragFinish(true); });
+    window.addEventListener("pointercancel", function(){ trackDragFinish(false); });
   }
 
   /* ---------- カードの長押しで「非表示にする」ボタンを出す（即非表示にはしない。離す・動かすとキャンセル） ---------- */
@@ -4668,26 +4823,31 @@
   function persistCarLyricsOffset(){
     try{ localStorage.setItem(LS_CAR_LYRICS_OFFSET_KEY, String(carLyricsOffset)); }catch(e){ /* 保存できなくても動作は続行 */ }
   }
-  function carOffsetLabel(v){
-    if(v === 0) return "ずれなし";
-    var s = String(Math.abs(v)); // 0.5刻みなので「0.5」「1」「1.5」の形になる
-    return v < 0 ? s + "秒早める" : s + "秒遅らせる";
+  /* 中央の現在値表示：符号と小数1桁つきで、方向（早める／遅らせる）まで分かる形にする */
+  function carOffsetDisplay(v){
+    var s = (v > 0 ? "+" : v < 0 ? "-" : "") + Math.abs(v).toFixed(1) + "秒";
+    if(v === 0) return s + " ずれなし";
+    return s + (v < 0 ? " 早める" : " 遅らせる");
   }
-  (function initCarLyricsOffsetSelect(){
-    var sel = $("carLyricsOffsetSelect");
-    if(!sel) return;
-    var html = "";
-    for(var i = 0; i <= 20; i++){
-      var v = -5 + i * 0.5;
-      html += '<option value="' + v + '">' + carOffsetLabel(v) + '</option>';
+  /* プロセカの速度調整風ステッパー：左「−」／中央に現在値／右「＋」を横並びにする。
+     範囲と刻みは従来どおり -5.0〜+5.0秒／0.5秒刻みで、上限・下限では該当ボタンを
+     無効表示にする。保存先と車モード歌詞への効き方は従来どおり */
+  (function initCarLyricsOffsetStepper(){
+    var valEl = $("carOffsetValue"), minusBtn = $("carOffsetMinus"), plusBtn = $("carOffsetPlus");
+    if(!valEl || !minusBtn || !plusBtn) return;
+    function syncCarOffsetUI(){
+      valEl.textContent = carOffsetDisplay(carLyricsOffset);
+      minusBtn.disabled = carLyricsOffset <= -5;
+      plusBtn.disabled = carLyricsOffset >= 5;
     }
-    sel.innerHTML = html;
-    sel.value = String(carLyricsOffset);
-    sel.addEventListener("change", function(){
-      var v = parseFloat(sel.value);
-      carLyricsOffset = isFinite(v) ? Math.max(-5, Math.min(5, v)) : 0;
+    function stepCarOffset(delta){
+      carLyricsOffset = Math.max(-5, Math.min(5, Math.round((carLyricsOffset + delta) * 2) / 2));
       persistCarLyricsOffset();
-    });
+      syncCarOffsetUI();
+    }
+    minusBtn.addEventListener("click", function(){ stepCarOffset(-0.5); });
+    plusBtn.addEventListener("click", function(){ stepCarOffset(0.5); });
+    syncCarOffsetUI();
   })();
 
   function lyricsAnyOpen(){ return lyricsOpen || carLyricsOpen; }
