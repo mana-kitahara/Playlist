@@ -398,33 +398,30 @@
         box-shadow:0 2px 10px rgba(0,0,0,.3);white-space:nowrap;cursor:pointer;
       }
       .pl-group-btn:active{transform:scale(.96)}
-      /* 絞り込み・並び替えの収納（普段は閉じて、見出しに現在の絞り込みと並び順の要約だけ見せる） */
-      .filter-fold{margin:0 0 12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg)}
-      .filter-fold>summary{
-        cursor:pointer;list-style:none;display:flex;align-items:center;gap:9px;
-        padding:9px 12px;font-size:13px;font-weight:800;min-height:44px;
+      /* 絞り込み・並び替えの固定バー：スクロールしても上部に貼り付く。
+         フォルダとソートは枠（境界＋不透明な地色）で囲い、下のアートワークが透けたり重なったりしないようにする */
+      .pl-toolbar{position:sticky;top:8px;z-index:30;margin:0 0 12px}
+      .pl-tools-box{
+        border:1.5px solid var(--line);border-radius:12px;background:var(--bg);
+        padding:10px 12px 12px;box-shadow:0 8px 22px rgba(0,0,0,.16);
       }
-      .filter-fold>summary::-webkit-details-marker{display:none}
-      .filter-fold>summary .chev{margin-left:auto;flex:none;width:28px;height:28px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:13px;color:var(--muted);transition:transform .18s ease}
-      .filter-fold[open]>summary .chev{transform:rotate(180deg)}
-      .filter-fold .group-bar{margin:0;padding:2px 12px 12px}
-      /* 見出し行に常に見える「＋フォルダ」ボタン（収納を開かなくてもフォルダ作成の入口が分かるように） */
+      .pl-tools-box .group-bar{margin:0}
+      /* 表示形式の行の右端に常に見える「＋フォルダ」ボタン（押すとその場に名前入力が出る） */
       .fold-new-btn{
-        margin-left:auto;flex:none;min-height:34px;padding:5px 13px;border-radius:999px;
+        flex:none;min-height:38px;padding:5px 13px;border-radius:10px;
         border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
         font-size:12.5px;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer;
       }
       .fold-new-btn:active{transform:scale(.96)}
-      .filter-fold>summary .fold-new-btn + .chev{margin-left:0}
-      /* 表示形式の切替（カード／名前だけ）：並び替えと同じ収納の中に置く2択ボタン */
-      .view-toggle{display:flex;gap:6px;margin-top:8px}
-      .view-toggle button{
+      /* 表示形式の切替（カード／名前だけ）：フォルダ・ソートと同じ固定バーの枠の中に置く2択ボタン */
+      .view-toggle{display:flex;gap:6px;margin-top:8px;align-items:stretch}
+      .view-toggle button[data-plview]{
         flex:1;border:1.5px solid var(--line);background:var(--surface);color:var(--ink);
         border-radius:10px;padding:7px 4px;cursor:pointer;min-height:38px;
         font-size:13px;font-weight:800;line-height:1.3;
       }
-      .view-toggle button:active{transform:scale(.97)}
-      .view-toggle button[aria-checked="true"]{border-color:var(--red);background:var(--red-soft);box-shadow:inset 0 0 0 1px var(--red)}
+      .view-toggle button[data-plview]:active{transform:scale(.97)}
+      .view-toggle button[data-plview][aria-checked="true"]{border-color:var(--red);background:var(--red-soft);box-shadow:inset 0 0 0 1px var(--red)}
       /* 下部の3ブロック（保存したミックス／除外中の曲／非表示中）を1つにまとめた収納内の区切り */
       .lib-section{border-top:1px solid var(--line)}
       .lib-head{margin:0;padding:13px 18px 2px;font-size:13.5px;font-weight:900}
@@ -473,12 +470,14 @@
       /* 振り分けパネル内の新規フォルダ作成行（入力欄＋作成ボタン） */
       .group-assign .ga-new-form{margin-top:10px}
       #selectAllRow .btn{width:100%}
-      /* 見出し右側の「全選択／全解除」（小さなピル型ボタン2つを横並び） */
-      .pl-head-actions{margin-left:auto;display:flex;gap:6px;flex:none;align-items:center}
+      /* 「全選択／全解除」：固定バーの下端からぶら下がり、アートワークの上に重なって浮くピル型ボタン。
+         バーと一緒に上部へ貼り付くので、スクロールしても常に見える */
+      .pl-head-actions{position:absolute;top:calc(100% + 6px);right:2px;display:flex;gap:6px;align-items:center}
       .pl-head-btn{
         min-height:32px;padding:5px 12px;border-radius:999px;
         border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
         font-size:12.5px;font-weight:800;line-height:1.2;white-space:nowrap;cursor:pointer;
+        box-shadow:0 2px 8px rgba(0,0,0,.25);
       }
       .pl-head-btn:active{transform:scale(.97)}
       .pl-head-btn:disabled{opacity:.4;cursor:not-allowed;transform:none}
@@ -1228,8 +1227,8 @@
           <div id="ytListWrap"></div>
 
           <section class="card" aria-labelledby="listH">
-            <details class="filter-fold" id="filterFold" hidden>
-              <summary><span id="filterSummary">すべて ・ デフォルト ・ カード</span><button class="fold-new-btn" type="button" id="foldNewFolderBtn">＋フォルダ</button><span class="chev" aria-hidden="true">▾</span></summary>
+            <div class="pl-toolbar" id="filterFold" hidden>
+              <div class="pl-tools-box">
               <div class="group-bar" id="groupBar" hidden>
               <div class="group-picker">
                 <select id="groupSelect" aria-label="フォルダで絞り込み"></select>
@@ -1243,6 +1242,7 @@
               <div class="view-toggle" role="radiogroup" aria-label="表示形式">
                 <button type="button" role="radio" data-plview="card" aria-checked="true">カード</button>
                 <button type="button" role="radio" data-plview="name" aria-checked="false">名前だけ</button>
+                <button class="fold-new-btn" type="button" id="foldNewFolderBtn">＋フォルダ</button>
               </div>
               <div class="group-manage" id="groupManage" hidden>
                 <button class="g-text-btn" type="button" id="groupEditBtn" aria-expanded="false" aria-controls="groupEditPanel">フォルダを編集</button>
@@ -1264,8 +1264,10 @@
               </div>
               <div class="group-assign" id="groupAssignPanel" hidden></div>
               </div>
-            </details>
-            <h2 id="listH"><span class="pl-head-actions" id="plHeadActions" hidden><button class="pl-head-btn" type="button" id="selectAllBtn">全選択</button><button class="pl-head-btn" type="button" id="deselectAllBtn">全解除</button></span></h2>
+              </div>
+              <span class="pl-head-actions" id="plHeadActions" hidden><button class="pl-head-btn" type="button" id="selectAllBtn">全選択</button><button class="pl-head-btn" type="button" id="deselectAllBtn">全解除</button></span>
+            </div>
+            <h2 id="listH" class="visually-hidden">プレイリスト</h2>
             <div id="playlistList"></div>
           </section>
 
@@ -2673,7 +2675,7 @@
      並べ替えは表示用にだけ効かせ、state.playlists 自体の順番（YouTubeの順）は動かさない） ---------- */
   var LS_SORT_KEY = "ytmixer_sort";
   var SORT_MODES = ["default", "name", "countDesc", "countAsc"];
-  var SORT_LABELS = { default: "デフォルト", name: "五十音順", countDesc: "曲数が多い順", countAsc: "曲数が少ない順" }; // 収納の見出し要約用
+  var SORT_LABELS = { default: "デフォルト", name: "五十音順", countDesc: "曲数が多い順", countAsc: "曲数が少ない順" };
   var plSortMode = "default";
   try{
     var savedSort = localStorage.getItem(LS_SORT_KEY);
@@ -2684,7 +2686,7 @@
   }
   /* ---------- プレイリストの表示形式（カード／名前だけ）。選んだ形式だけを端末に保存して次回も引き継ぐ ---------- */
   var LS_PLVIEW_KEY = "ytmixer_pl_view";
-  var PLVIEW_LABELS = { card: "カード", name: "名前だけ" }; // 収納の見出し要約用
+  var PLVIEW_LABELS = { card: "カード", name: "名前だけ" };
   var plViewMode = "card";
   try{
     if(localStorage.getItem(LS_PLVIEW_KEY) === "name") plViewMode = "name";
@@ -2728,7 +2730,7 @@
     if(!bar) return;
     bar.hidden = !(state.playlists.length > 0 || groupsState.list.length > 0);
     var fold = $("filterFold");
-    if(fold) fold.hidden = bar.hidden; // 収納ごと出し分ける（中身が無いときは見出しも出さない）
+    if(fold) fold.hidden = bar.hidden; // 固定バーごと出し分ける（中身が無いときはバーも出さない）
     if(bar.hidden) return;
     if(activeGroupFilter !== "all" && activeGroupFilter !== "none" && !currentFilterGroup()) activeGroupFilter = "all";
     var html = '<option value="all">すべて</option>';
@@ -2739,13 +2741,6 @@
       if(!g) return;
       html += '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>';
     });
-    // 収納の見出しには、現在の絞り込み・並び順・表示形式の「値だけ」を短く並べる（ラベルは付けない）
-    var sumEl = $("filterSummary");
-    if(sumEl){
-      var fg = currentFilterGroup();
-      var fLabel = activeGroupFilter === "all" ? "すべて" : (activeGroupFilter === "none" ? "未分類" : (fg ? fg.name : "すべて"));
-      sumEl.textContent = fLabel + " ・ " + (SORT_LABELS[plSortMode] || "デフォルト") + " ・ " + (PLVIEW_LABELS[plViewMode] || "カード");
-    }
     var selEl = $("groupSelect");
     if(selEl){
       if(selEl.innerHTML !== html) selEl.innerHTML = html;
@@ -2809,8 +2804,6 @@
     assignTargetId = pl.id;
     var panel = $("groupAssignPanel");
     if(!panel) return;
-    var fold = $("filterFold");
-    if(fold) fold.open = true; // パネルは絞り込み収納の中にあるので、閉じていたら開いて見えるようにする
     var cur = playlistGroupId(pl);
     // フォルダに入っているものには「外す」行き先をはっきり書く（「未分類」だけでは戻し方が分からないため）
     var opts = cur === null
@@ -2885,7 +2878,7 @@
     if(sortSel) sortSel.addEventListener("change", function(){
       plSortMode = SORT_MODES.indexOf(sortSel.value) >= 0 ? sortSel.value : "default";
       persistSort();
-      renderGroupBar(); // 収納の見出し要約（並び順）も合わせて更新する
+      renderGroupBar(); // バー側の選択状態も合わせて更新する
       renderPlaylists();
     });
     // 表示形式の切替（カード／名前だけ）：選んだ形式を保存して、グリッドをその形式で描き直す
@@ -2893,7 +2886,7 @@
       b.addEventListener("click", function(){
         plViewMode = b.getAttribute("data-plview") === "name" ? "name" : "card";
         persistPlView();
-        renderGroupBar(); // 収納の見出し要約（表示形式）も合わせて更新する
+        renderGroupBar(); // バー側の選択状態も合わせて更新する
         renderPlaylists();
       });
     });
@@ -2949,17 +2942,12 @@
       renderPlaylists();
     });
   })();
-  /* 見出し行の「＋フォルダ」ボタン：収納の見出しに常に見えるフォルダ作成の入口。
-     押しても見出し自体の開閉はさせず、収納を開いてその場に名前入力を出す
-     （作成しても絞り込みは切り替わらないのは従来どおり） */
+  /* 表示形式の行の「＋フォルダ」ボタン：固定バーに常に見えるフォルダ作成の入口。
+     押すとその場に名前入力を出す（作成しても絞り込みは切り替わらないのは従来どおり） */
   (function bindFoldNewFolderBtn(){
     var btn = $("foldNewFolderBtn");
     if(!btn) return;
-    btn.addEventListener("click", function(e){
-      e.preventDefault(); // ボタンは <summary> の中にあるので、見出しの開閉として扱わせない
-      e.stopPropagation();
-      var fold = $("filterFold");
-      if(fold) fold.open = true;
+    btn.addEventListener("click", function(){
       openGroupCreateForm();
     });
   })();
