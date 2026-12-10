@@ -403,10 +403,23 @@
       .pl-toolbar{position:sticky;top:8px;z-index:30;margin:0 0 12px}
       .pl-tools-box{
         border:1.5px solid var(--line);border-radius:12px;background:var(--bg);
-        padding:10px 12px 12px;box-shadow:0 8px 22px rgba(0,0,0,.16);
+        padding:8px 10px 10px;box-shadow:0 8px 22px rgba(0,0,0,.16);
       }
       .pl-tools-box .group-bar{margin:0}
-      /* 表示形式の行の右端に常に見える「＋フォルダ」ボタン（押すとその場に名前入力が出る） */
+      /* バーの見出し行：最初はこの1行だけに折りたたみ、タップで中身（フォルダ・ソート・表示形式）を開く。
+         左は現在の選択（フォルダ・並び順・表示形式）を値だけで短く示し、右端の「＋フォルダ」は畳んだままでも押せる */
+      .filter-head{display:flex;gap:8px;align-items:stretch}
+      .filter-toggle{
+        flex:1;min-width:0;display:flex;align-items:center;gap:9px;
+        background:none;border:0;padding:4px 2px;min-height:38px;cursor:pointer;
+        color:var(--ink);text-align:left;
+      }
+      .filter-toggle .dot{width:9px;height:9px;border-radius:50%;background:var(--red);flex:none}
+      .filter-summary{flex:1;min-width:0;font-size:13px;font-weight:800;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .filter-toggle .chev{flex:none;width:30px;height:30px;border-radius:50%;background:var(--surface-2);display:flex;align-items:center;justify-content:center;font-size:14px;color:var(--muted);transition:transform .18s ease}
+      .pl-toolbar.is-open .filter-toggle .chev{transform:rotate(180deg)}
+      #filterBody{margin-top:8px}
+      /* バーの見出し行の右端に常に見える「＋フォルダ」ボタン（押すとバーが開いて、その場に名前入力が出る） */
       .fold-new-btn{
         flex:none;min-height:38px;padding:5px 13px;border-radius:10px;
         border:1px solid var(--line);background:var(--surface-2);color:var(--ink);
@@ -1229,6 +1242,15 @@
           <section class="card" aria-labelledby="listH">
             <div class="pl-toolbar" id="filterFold" hidden>
               <div class="pl-tools-box">
+              <div class="filter-head">
+                <button class="filter-toggle" type="button" id="filterToggle" aria-expanded="false" aria-controls="filterBody">
+                  <span class="dot" aria-hidden="true"></span>
+                  <span class="filter-summary" id="filterSummary">すべて · デフォルト · カード</span>
+                  <span class="chev" aria-hidden="true">▾</span>
+                </button>
+                <button class="fold-new-btn" type="button" id="foldNewFolderBtn">＋フォルダ</button>
+              </div>
+              <div id="filterBody" hidden>
               <div class="group-bar" id="groupBar" hidden>
               <div class="group-picker">
                 <select id="groupSelect" aria-label="フォルダで絞り込み"></select>
@@ -1242,7 +1264,6 @@
               <div class="view-toggle" role="radiogroup" aria-label="表示形式">
                 <button type="button" role="radio" data-plview="card" aria-checked="true">カード</button>
                 <button type="button" role="radio" data-plview="name" aria-checked="false">名前だけ</button>
-                <button class="fold-new-btn" type="button" id="foldNewFolderBtn">＋フォルダ</button>
               </div>
               <div class="group-manage" id="groupManage" hidden>
                 <button class="g-text-btn" type="button" id="groupEditBtn" aria-expanded="false" aria-controls="groupEditPanel">フォルダを編集</button>
@@ -1263,6 +1284,7 @@
                 <button class="btn small" type="button" id="groupRenameCancel">キャンセル</button>
               </div>
               <div class="group-assign" id="groupAssignPanel" hidden></div>
+              </div>
               </div>
               </div>
               <span class="pl-head-actions" id="plHeadActions" hidden><button class="pl-head-btn" type="button" id="selectAllBtn">全選択</button><button class="pl-head-btn" type="button" id="deselectAllBtn">全解除</button></span>
@@ -2725,6 +2747,18 @@
     list.forEach(function(p){ (p.included || p.loading ? sel : rest).push(p); });
     return sel.concat(rest);
   }
+  /* バー（フォルダ・ソート・表示形式）の開閉：最初は折りたたんだ状態で始める。
+     開閉状態は保存せず、開くたびにこの場かぎりにする（読み直すとまた畳まれる） */
+  var filterExpanded = false;
+  function setFilterExpanded(open){
+    filterExpanded = !!open;
+    var body = $("filterBody");
+    if(body) body.hidden = !filterExpanded;
+    var toggle = $("filterToggle");
+    if(toggle) toggle.setAttribute("aria-expanded", String(filterExpanded));
+    var fold = $("filterFold");
+    if(fold) fold.classList.toggle("is-open", filterExpanded);
+  }
   function renderGroupBar(){
     var bar = $("groupBar");
     if(!bar) return;
@@ -2754,6 +2788,15 @@
     bar.querySelectorAll("[data-plview]").forEach(function(b){
       b.setAttribute("aria-checked", String(b.getAttribute("data-plview") === plViewMode));
     });
+    // 折りたたんだバーの見出しには、現在の選択を値だけで短く出す（フォルダ・並び順・表示形式）
+    var summaryEl = $("filterSummary");
+    if(summaryEl){
+      var folderLabel = activeGroupFilter === "all" ? "すべて" : activeGroupFilter === "none" ? "未分類" : (currentFilterGroup() ? currentFilterGroup().name : "すべて");
+      var sortLabels = { default: "デフォルト", name: "五十音順", countDesc: "曲数が多い順", countAsc: "曲数が少ない順" };
+      var sortLabel = sortLabels[plSortMode] || "デフォルト";
+      var viewLabel = plViewMode === "name" ? "名前だけ" : "カード";
+      summaryEl.textContent = folderLabel + " · " + sortLabel + " · " + viewLabel;
+    }
     // フォルダを選んでいる間だけ、その下に管理行を出す（左：フォルダを編集／右端：フォルダ内を全選択。名前変更フォーム表示中は隠す）
     var manage = $("groupManage");
     if(manage){
@@ -2817,6 +2860,7 @@
       '<div class="group-form ga-new-form"><input type="text" id="groupAssignNewInput" placeholder="新しいフォルダ名" autocomplete="off" maxlength="30" aria-label="新しいフォルダ名" />' +
       '<button class="btn primary small" type="button" data-gassign-new="1">作成して入れる</button></div>';
     panel.hidden = false;
+    setFilterExpanded(true); // パネルはバーの中にあるので、畳まれていたら開いて見えるようにする
     clearHideArm(); // カード上のボタンを引っ込め、パネルが開いたことを見た目でも分かるようにする
     // パネルはグリッドの上に開くので、押したカードの位置から見える場所まで寄せる（画面外で開くと「無反応」に見えるため）
     if(panel.scrollIntoView){
@@ -2850,8 +2894,9 @@
     clearHideArm();
     renderPlaylists();
   }
-  // フォルダ作成の名前入力をその場に出す（絞り込みは切り替えない）
+  // フォルダ作成の名前入力をその場に出す（絞り込みは切り替えない）。バーが畳まれていたら先に開く
   function openGroupCreateForm(){
+    setFilterExpanded(true);
     closeAssignPanel();
     folderEditOpen = false;
     var rf = $("groupRenameForm"); if(rf) rf.hidden = true;
@@ -2942,8 +2987,16 @@
       renderPlaylists();
     });
   })();
-  /* 表示形式の行の「＋フォルダ」ボタン：固定バーに常に見えるフォルダ作成の入口。
-     押すとその場に名前入力を出す（作成しても絞り込みは切り替わらないのは従来どおり） */
+  /* バーの見出し行：タップでバーを開閉する（初期状態は setFilterExpanded を呼ばない＝畳んだまま） */
+  (function bindFilterToggle(){
+    var btn = $("filterToggle");
+    if(!btn) return;
+    btn.addEventListener("click", function(){
+      setFilterExpanded(!filterExpanded);
+    });
+  })();
+  /* バーの見出し行の「＋フォルダ」ボタン：バーが畳まれていても常に見えるフォルダ作成の入口。
+     押すとバーが開いてその場に名前入力を出す（作成しても絞り込みは切り替わらないのは従来どおり） */
   (function bindFoldNewFolderBtn(){
     var btn = $("foldNewFolderBtn");
     if(!btn) return;
