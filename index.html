@@ -2019,6 +2019,34 @@
     }
     updatePlayerUI();
   }
+  /* ---------- ネイティブアプリ（Android WebViewラッパー）連携 ----------
+     アプリ側が window.PlaylistMixerNative（requestLogin / setNowPlaying）を
+     注入しているときだけ使う。ブラウザで開いたときはブリッジが無いので、
+     従来どおりの挙動のまま何もしない。
+     ・ログイン開始時は GIS のポップアップではなく requestLogin() を呼び、
+       アプリ側が Chrome Custom Tab でこのページを ?native_login=1 付きで開く
+     ・?native_login=1 で開かれた側（Custom Tab内）では通常どおり GIS で
+       ログインし、トークンを playlistmixer://auth へ渡してアプリへ戻す
+     ・曲切替・再生開始・一時停止は setNowPlaying() でアプリ側へ知らせ、
+       通知欄の表示と再生中宣言（フォアグラウンドサービス）に使ってもらう */
+  var nativeLoginMode = /(?:^|[?&])native_login=1(?:&|$)/.test(window.location.search || "");
+  /* Custom Tab側で保存用（書き込み）スコープが必要な場合の指定（通常は読み取り専用） */
+  var nativeLoginWriteScope = nativeLoginMode && /(?:^|[?&])scope=write(?:&|$)/.test(window.location.search || "");
+  var nativeLoginAutoPending = false; // Custom Tab側で自動開始したログインの結果待ちか（失敗時の案内を出さない判定）
+  function nativeBridge(){
+    try{ return window.PlaylistMixerNative || null; }catch(e){ return null; }
+  }
+  /* アプリ側への再生状態の通知。同じ内容の繰り返し（画面更新のたび等）は送らない */
+  var lastNativeNowPlayingKey = null;
+  function notifyNativeNowPlaying(title, artist, isPlaying){
+    var bridge = nativeBridge();
+    if(!bridge || !bridge.setNowPlaying) return;
+    var key = title + "\n" + artist + "\n" + (isPlaying ? "1" : "0");
+    if(key === lastNativeNowPlayingKey) return;
+    lastNativeNowPlayingKey = key;
+    try{ bridge.setNowPlaying(title, artist, !!isPlaying); }
+    catch(e){ lastNativeNowPlayingKey = null; /* 失敗したら次の変化で送り直せるようにする */ }
+  }
   /* ---------- バックグラウンド再生（Media Session API） ----------
      ロック画面／通知領域に曲名・アーティスト・アートワークを出し、
      そちらから再生／一時停止／次へ／前へを操作できるようにする。
@@ -2404,6 +2432,8 @@
     if(pb) pb.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos <= 0;
     if(nb) nb.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos >= playerQueue.length - 1;
     syncLoopBtn();
+    /* 曲切替・再生開始・一時停止をネイティブアプリ側へ知らせる（ブリッジが無ければ何もしない） */
+    notifyNativeNowPlaying(t.title || "", t.artist || "", playerIsPlaying);
     updateMediaSession();
     syncCarUI();
     refreshLyricsForTrack();
@@ -4257,16 +4287,75 @@
     showGate();
     showStatus("ログインの有効期限が切れました。もう一度ログインしてください");
   }
+  /* ネイティブアプリ経由のログイン：アプリ側に Custom Tab でのログインを頼む。
+     戻ってきたトークンはアプリ側が localStorage（ytmixer_auth・従来と同じ形式）へ
+     書き込む想定で、ページが読み込み直されれば起動時の復帰でそのまま入り、
+     読み込み直されない場合もここで書き換わりを見張って続きの操作を再開する */
+  var nativeLoginPending = null; // {scope,onOk,prevToken,prevScope,prevExpiresAt,deadline,timer}
+  function requestNativeLogin(scope, onOk){
+    var bridge = nativeBridge();
+    if(!bridge || !bridge.requestLogin) return false;
+    var prev = loadSavedAuth();
+    try{ bridge.requestLogin(); }catch(e){ return false; }
+    if(nativeLoginPending && nativeLoginPending.timer) clearInterval(nativeLoginPending.timer);
+    nativeLoginPending = {
+      scope: scope, onOk: onOk || null,
+      prevToken: prev ? prev.token : null,
+      prevScope: prev ? (prev.scope || "") : "",
+      prevExpiresAt: prev ? prev.expiresAt : 0,
+      deadline: Date.now() + 10 * 60 * 1000,
+      timer: null
+    };
+    nativeLoginPending.timer = setInterval(checkNativeLoginReturn, 700);
+    return true;
+  }
+  function checkNativeLoginReturn(){
+    var p = nativeLoginPending;
+    if(!p) return;
+    if(Date.now() > p.deadline){ clearInterval(p.timer); nativeLoginPending = null; return; }
+    var saved = loadSavedAuth();
+    if(!saved || saved.expiresAt - Date.now() <= 30000) return;
+    // まだアプリ側が書き換えていない（前と同じ有効なトークンのまま）間は待つ
+    if(saved.token === p.prevToken && (saved.scope || "") === p.prevScope && p.prevExpiresAt - Date.now() > 30000) return;
+    clearInterval(p.timer); nativeLoginPending = null;
+    auth.token = saved.token;
+    auth.scope = saved.scope || READ_SCOPE;
+    setBadge(true, "ログイン中");
+    scheduleTokenRefresh(); // 期限の5分前に裏で自動更新する
+    var wasGate = !$("gateView").hidden;
+    if(wasGate) enterApp();
+    // 読み取り専用トークンしか戻らなかったときは、保存（書き込み）操作は再開しない
+    if(p.scope === WRITE_SCOPE && !hasWriteScope()) return;
+    if(p.onOk) p.onOk();
+    else if(wasGate) loadMyPlaylists();
+  }
+  /* Custom Tab側で自動開始したログインが失敗しても、余計な案内は出さず
+     ログイン画面のボタンだけ残す（手動で押し直したときは通常どおり案内する） */
+  function suppressNativeLoginStatus(){
+    if(nativeLoginMode && nativeLoginAutoPending){ nativeLoginAutoPending = false; return true; }
+    return false;
+  }
   function requestToken(scope, onOk, opts){
     opts = opts || {};
     var silent = !!opts.silent;
+    /* ネイティブアプリ内では GIS のポップアップを使わず、アプリ側の
+       ログイン（Custom Tab）へ渡す。サイレント更新だけは従来どおり裏で試し、
+       失敗したときの通常ログインでこちらへフォールバックする。
+       Custom Tab側（?native_login=1）ではブリッジがあっても GIS を使う */
+    if(!silent && !nativeLoginMode){
+      var bridge = nativeBridge();
+      if(bridge && bridge.requestLogin && requestNativeLogin(scope, onOk)) return;
+      // アプリ側の呼び出しに失敗したら、従来の GIS ログインへフォールバックする
+    }
     if(!auth.clientId){
       if(silent){ if(opts.onFail) opts.onFail(); return; }
-      showStatus("ログインの準備ができていません"); return;
+      if(!suppressNativeLoginStatus()) showStatus("ログインの準備ができていません");
+      return;
     }
     if(!gisReady()){
       if(silent){ if(opts.onFail) opts.onFail(); return; }
-      showStatus("Googleログインの読み込み中です。数秒待ってからもう一度押してください"); return;
+      if(!suppressNativeLoginStatus()) showStatus("Googleログインの読み込み中です。数秒待ってからもう一度押してください");
+      return;
     }
     auth.pending = { scope: scope, onOk: onOk, onFail: opts.onFail || null, silent: silent };
     // スコープごとにクライアントを作り直す（読み取り用／保存用で許可が違うため）
@@ -4277,7 +4366,7 @@
       error_callback: function(){
         var p = auth.pending; auth.pending = null;
         if(p && p.silent){ if(p.onFail) p.onFail(); return; }
-        showStatus("ログインがキャンセルされたか、失敗しました");
+        if(!suppressNativeLoginStatus()) showStatus("ログインがキャンセルされたか、失敗しました");
       }
     });
     // サイレント更新では prompt を出さず、ユーザーの操作なしに取り直す
@@ -4287,13 +4376,21 @@
     var pending = auth.pending; auth.pending = null;
     if(!resp || resp.error || !resp.access_token){
       if(pending && pending.silent){ if(pending.onFail) pending.onFail(); return; }
-      showStatus("ログインできませんでした。ブラウザ（Chrome等）で開いているか確認してください");
+      if(!suppressNativeLoginStatus()) showStatus("ログインできませんでした。ブラウザ（Chrome等）で開いているか確認してください");
       return;
     }
     auth.token = resp.access_token;
     auth.scope = resp.scope || (pending ? pending.scope : READ_SCOPE);
     saveAuthToken(resp.access_token, auth.scope, resp.expires_in);
     setBadge(true, "ログイン中");
+    if(nativeLoginMode){
+      /* Custom Tab側：取得したトークンをアプリへ渡して戻る（案内文は出さない） */
+      nativeLoginAutoPending = false;
+      window.location.href = "playlistmixer://auth?token=" + encodeURIComponent(resp.access_token)
+        + "&expires=" + encodeURIComponent(String(resp.expires_in || 3600))
+        + "&scope=" + encodeURIComponent(auth.scope);
+      return;
+    }
     // ログイン画面からの遷移のときだけ本体へ入る（利用中のサイレント更新で画面を巻き戻さない）
     var wasGate = !$("gateView").hidden;
     if(wasGate) enterApp();
@@ -4405,7 +4502,9 @@
     if(tokenStillValid() && (!needWrite || hasWriteScope())){ onOk(); return; }
     if(!needWrite && !tokenStillValid()){
       if(restoreSavedToken()){ onOk(); return; }
-      // まず操作なしのサイレント更新を試し、ダメなときだけ通常のログイン表示へ進む
+      // まず操作なしのサイレント更新を試し、ダメなときだけ通常ログインへ進む
+      // （ネイティブアプリ内では requestToken 側で requestLogin() 経由になる。
+      //   再生中でもログイン画面へは飛ばさず、APIが必要なこの操作のときだけ再ログインする）
       requestToken(scope, onOk, { silent: true, onFail: function(){ requestToken(scope, onOk); } });
       return;
     }
@@ -4840,8 +4939,11 @@
   $("saveToAccountBtn").addEventListener("click", saveResultToAccount);
 
   /* ---------- ログインまわりのイベント ---------- */
-  function startLogin(){
-    requestToken(READ_SCOPE, loadMyPlaylists);
+  function startLogin(auto){
+    /* Custom Tab側（?native_login=1）で自動開始した分だけ、失敗時の案内を抑える。
+       ネイティブアプリ内では requestToken 側で requestLogin() 経由になる */
+    nativeLoginAutoPending = !!auto && nativeLoginMode;
+    requestToken(nativeLoginWriteScope ? WRITE_SCOPE : READ_SCOPE, loadMyPlaylists);
   }
   /* ヘッダーの歯車：設定パネルの開閉 */
   $("settingsBtn").addEventListener("click", function(){
@@ -6348,6 +6450,7 @@
   }
   document.addEventListener("visibilitychange", function(){
     if(document.visibilityState !== "visible") return;
+    checkNativeLoginReturn(); // ネイティブアプリのログインから戻った直後なら、まずそちらを取り込む
     refreshTokenIfNearExpiry();
   });
   window.addEventListener("online", function(){ refreshTokenIfNearExpiry(); });
@@ -6359,7 +6462,13 @@
   renderSavedMixes();
   renderExcludedList();
   renderResult();
-  tryRestoreSession(); // 保存済みトークンがあればログイン画面を出さずに復帰し、前回の再生状態も戻す
+  if(nativeLoginMode){
+    /* Chrome Custom Tab内：保存済みトークンでの復帰はせず、通常どおり GIS の
+       ログインを自動で開始する（取得できたら onTokenResponse でアプリへ戻す） */
+    waitForGis(function(){ startLogin(true); });
+  } else {
+    tryRestoreSession(); // 保存済みトークンがあればログイン画面を出さずに復帰し、前回の再生状態も戻す
+  }
 })();
     </script>
   </body>
