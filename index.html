@@ -1530,6 +1530,8 @@
   var pendingMixAutoplay = false; // 「次へ」のタップをきっかけに自動再生するための保留フラグ（プレイヤーの準備ができ次第、消費して先頭の曲から再生する）
   var bgResumeWanted = false;  // アプリ切替で隠れる直前まで再生していたか（復帰時の自動再開用）
   var bgUserPaused = false;    // ロック画面などから明示的に止められたか（その場合は自動再開しない）
+  var wantPlaying = false;     // ユーザーが「再生したい」状態か（自分で一時停止・スリープタイマー・キュー終了で false。
+                               // ブラウザ／OSに勝手に止められた場合は true のまま残し、自動再開の対象にする）
   var pendingPlayVideoId = null; // プレイヤーの準備ができる前に指定された再生動画（準備ができたら読み込んで再生する）
   var lastLoadAutoplay = false;  // 直近の読み込みが自動再生指定だったか（キュー済みで止まったときの再生し直し判定）
   var autoplayKickTimer = null;
@@ -1544,9 +1546,7 @@
   var playbackFinished = false; // キューを最後まで再生し終わったか（終わったキューは次回復元しない）
   var pendingRestore = null; // 前回の再生状態の復元情報 {pos,resultIdx,time,loopMode}（renderResult で消費する）
   var pendingPlayStartSec = 0; // プレイヤー準備前に指定された再生開始位置（秒）
-  var bgRetryUntil = 0;      // 隠れた直後に再生を押し直してよい期限（ロック画面等で止めた場合と区別するため短く区切る）
   var lastLoadAt = 0;        // 直近に曲を読み込んだ時刻（読み込み直後の位置0で続きを上書きしないため）
-  var bgWatchdogTimer = null;
   // 再生／一時停止は同じ形のSVGアイコンだけを切り替える（ボタンの見た目は状態で変えない）
   var PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   var PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.4" height="14" rx="1.2"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.2"/></svg>';
@@ -1951,6 +1951,7 @@
             // ミックス作成のタップから作られたプレイヤー：準備ができたらそのまま再生を始める
             pendingMixAutoplay = false;
             lastLoadAutoplay = true;
+            wantPlaying = true;
             playerStarted = true;
             try{ ytPlayer.playVideo(); }catch(e){}
             scheduleAutoplayKick();
@@ -1959,10 +1960,12 @@
             var pv = pendingPlayVideoId; pendingPlayVideoId = null;
             var pvStart = pendingPlayStartSec; pendingPlayStartSec = 0;
             lastLoadAutoplay = true;
+            wantPlaying = true;
             playerStarted = true; playerIsPlaying = true;
             try{ ytPlayer.loadVideoById(pvStart > 0 ? { videoId: pv, startSeconds: pvStart } : pv); }catch(e){}
             scheduleAutoplayKick();
           } else if(resumeSeekSec > 0){
+            wantPlaying = false;
             // 前回の続きを復元した直後：再生は始めず、続きの位置でキューしておく（再生ボタンでその位置から再開）
             var curIdx0 = currentResultIdx();
             var curVid0 = curIdx0 >= 0 && state.result[curIdx0] ? state.result[curIdx0].videoId : null;
@@ -1982,23 +1985,30 @@
     consecutivePlayerErrors++;
     if(!playerQueue.length || consecutivePlayerErrors > playerQueue.length){
       consecutivePlayerErrors = 0;
+      wantPlaying = false; // 再生できない曲ばかりで止めたときは、自動再開で回し続けない
       showStatus("再生できない曲が続いたため止まりました");
       updatePlayerUI();
       return;
     }
     if(playerPos < playerQueue.length - 1){ playerPos++; loadCurrentVideo(true); return; }
     if(playerLoopMode === 1 && playerQueue.length > 1){ playerPos = 0; loadCurrentVideo(true); return; }
+    wantPlaying = false;
     showStatus("この曲は再生できませんでした");
     updatePlayerUI();
   }
   function onYtStateChange(e){
     if(!window.YT) return;
-    if(e.data === YT.PlayerState.PLAYING){ playerIsPlaying = true; playerStarted = true; consecutivePlayerErrors = 0; kickReloadKey = ""; playbackFinished = false; resumeSeekSec = 0; }
+    if(e.data === YT.PlayerState.PLAYING){ playerIsPlaying = true; playerStarted = true; wantPlaying = true; consecutivePlayerErrors = 0; kickReloadKey = ""; playbackFinished = false; resumeSeekSec = 0; }
     else if(e.data === YT.PlayerState.PAUSED){
       playerIsPlaying = false;
-      // 表示中に止まったのは自分の操作なので、アプリに戻ったときの自動再開対象から外す
-      // （隠れている間にブラウザ／OSに止められた場合は、戻ってきたら再開する）
+      // 自分で止めた場合は操作側（controlPause／スリープタイマー）で wantPlaying が
+      // false になっているので、ここでは触らない。wantPlaying が true のまま止まった
+      // ときはブラウザ／OSに止められたとみなし、少し置いて自動再開を試みる
+      // （前面のブラウザでは通常動作に戻し、押し直さない）
       if(!document.hidden) bgResumeWanted = false;
+      if(wantPlaying && (document.hidden || nativeBridge())){
+        setTimeout(resumeWatchdogTick, 1200);
+      }
     }
     else if(e.data === YT.PlayerState.CUED){
       // 自動再生のつもりで読み込んだのにキュー済みのまま止まっていたら、その場で再生を始める
@@ -2008,13 +2018,14 @@
       playerIsPlaying = false;
       if(playerLoopMode === 2 && playerQueue.length){
         // この曲だけリピート：同じ曲を先頭から再生し直す
-        if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(0, true); ytPlayer.playVideo(); playerIsPlaying = true; playerStarted = true; lastKnownTimeSec = 0; updatePlayerUI(); return; }catch(err){} }
+        if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(0, true); ytPlayer.playVideo(); playerIsPlaying = true; playerStarted = true; wantPlaying = true; lastKnownTimeSec = 0; updatePlayerUI(); return; }catch(err){} }
         loadCurrentVideo(true); return;
       }
       if(playerPos < playerQueue.length - 1){ playerPos++; loadCurrentVideo(true); return; }
       if(playerLoopMode === 1 && playerQueue.length){ playerPos = 0; loadCurrentVideo(true); return; }
       // 最後まで再生し終わった：次回開いたときに終わったキューを復元しないよう記録する
       playbackFinished = true;
+      wantPlaying = false; // キューが終わったら自動再開しない
       bgResumeWanted = false;
     }
     updatePlayerUI();
@@ -2090,23 +2101,13 @@
       var setHandler = function(action, fn){
         try{ navigator.mediaSession.setActionHandler(action, fn); }catch(e){}
       };
-      setHandler("play", function(){
-        bgUserPaused = false;
-        if(ytPlayer && ytPlayerReady){ if(!playerStarted) loadCurrentVideo(true, resumeSeekSec); else ytPlayer.playVideo(); }
-        else { var b = $("playerPlayBtn"); if(b) b.click(); }
-      });
-      setHandler("pause", function(){
-        bgUserPaused = true; bgResumeWanted = false;
-        if(ytPlayer && ytPlayerReady) ytPlayer.pauseVideo();
-        persistPlayback();
-      });
-      setHandler("stop", function(){
-        bgUserPaused = true; bgResumeWanted = false;
-        if(ytPlayer && ytPlayerReady) ytPlayer.pauseVideo();
-        persistPlayback();
-      });
-      setHandler("nexttrack", function(){ goNextTrack(); });
-      setHandler("previoustrack", function(){ goPrevTrack(); });
+      /* ロック画面／通知欄の操作は、画面のボタンやネイティブアプリの通知欄と
+         同じ共通処理（controlPlay 等）に任せる */
+      setHandler("play", function(){ controlPlay(); });
+      setHandler("pause", function(){ controlPause(); });
+      setHandler("stop", function(){ controlPause(); });
+      setHandler("nexttrack", function(){ controlNext(); });
+      setHandler("previoustrack", function(){ controlPrev(); });
       setHandler("seekto", function(details){
         if(details && typeof details.seekTime === "number"){
           lastKnownTimeSec = details.seekTime;
@@ -2175,10 +2176,11 @@
     }catch(e){ keepAliveAudio = null; }
     return keepAliveAudio;
   }
-  // 無音再生を続ける条件：再生中か、隠れる直前まで再生していて自分では止めていないとき。
-  // 隠れた瞬間にYouTube側だけ止められても、こちらが流れ続けることでページが止められにくくなる
+  // 無音再生を続ける条件：再生中か、再生したい状態（wantPlaying）のまま
+  // 画面が非表示／ネイティブアプリ内でYouTube側だけ止められているとき。
+  // こちらが流れ続けることでページが止められにくくなり、自動再開の見張りも働き続ける
   function shouldKeepAlive(){
-    return playerIsPlaying || (bgResumeWanted && !bgUserPaused && playerStarted);
+    return playerIsPlaying || (wantPlaying && !bgUserPaused && playerStarted && (document.hidden || !!nativeBridge()));
   }
   function syncKeepAlive(){
     var a = ensureKeepAliveAudio();
@@ -2210,41 +2212,49 @@
       wakeLock = null;
     }
   }
-  /* 隠れている間の見張り：隠れた直後にブラウザ／OSに止められたら、短い間だけ再生を押し直す。
-     ロック画面や車側で自分で止めた場合（media session の pause が届く）と戦わないよう、
-     押し直しは隠れてから10秒までにする。無音再生の維持はその後も続ける */
-  function startBgWatchdog(){
-    if(bgWatchdogTimer) return;
-    bgWatchdogTimer = setInterval(function(){
-      if(!document.hidden || !bgResumeWanted || bgUserPaused) return;
-      syncKeepAlive();
-      if(Date.now() > bgRetryUntil) return;
-      if(ytPlayer && ytPlayerReady){
-        try{
-          if(ytPlayer.getPlayerState && ytPlayer.getPlayerState() === 2) ytPlayer.playVideo();
-        }catch(e){}
+  /* 自動再開の見張り：再生したい状態（wantPlaying。自分で一時停止したとき・
+     スリープタイマーで止まったとき・キューが終わったときは false）なのに
+     プレイヤーが一時停止状態になっていたら、数秒おきに再生再開を試みる。
+     対象は画面が非表示のときとネイティブアプリ内（PlaylistMixerNative あり）のときで、
+     ブラウザの前面に戻ったら押し直さず通常動作に戻す。表示は一切出さない */
+  var lastResumeReloadAt = 0; // 読み込み直しによる再開は、間隔を空けて暴走を防ぐ
+  function resumeWatchdogTick(){
+    if(!wantPlaying || bgUserPaused || playbackFinished) return;
+    if(!playerQueue.length || !playerStarted) return;
+    if(!ytPlayer || !ytPlayerReady) return;
+    if(!document.hidden && !nativeBridge()) return; // 前面のブラウザでは通常動作
+    syncKeepAlive();
+    try{
+      var st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+      if(st === 2){
+        // 一時停止状態に落とされている：その場で再生を押し直す
+        ytPlayer.playVideo();
+      } else if(st === 5 || st === -1){
+        // キュー済み／未開始に落とされている：続きの位置から読み込み直して再開する
+        var now = Date.now();
+        if(now - lastResumeReloadAt >= 9000){
+          lastResumeReloadAt = now;
+          loadCurrentVideo(true, lastKnownTimeSec);
+        }
       }
-    }, 1500);
+      // 再生中（1）・バッファリング中（3）・終了（0。曲送りは onYtStateChange 側）は触らない
+    }catch(e){}
   }
-  function stopBgWatchdog(){
-    if(bgWatchdogTimer){ clearInterval(bgWatchdogTimer); bgWatchdogTimer = null; }
-  }
+  setInterval(resumeWatchdogTick, 3000);
   document.addEventListener("visibilitychange", function(){
     if(document.hidden){
       // ホームに戻る／他のアプリへ切り替える瞬間に、続きを保存しておく（そのまま消されても復元できるように）
       persistPlayback();
-      if(playerIsPlaying){
-        bgResumeWanted = true; bgUserPaused = false;
-        bgRetryUntil = Date.now() + 10000;
+      if(wantPlaying && playerStarted){
+        bgResumeWanted = true;
         syncKeepAlive(); // 無音再生を止めずに流し続ける
         // 隠れる瞬間に止められても流し続けるよう、その場でもう一度再生を伝える
+        // （その後止められた場合は、上の見張りが数秒おきに押し直す）
         if(ytPlayer && ytPlayerReady){ try{ ytPlayer.playVideo(); }catch(e){} }
-        startBgWatchdog();
       }
     } else {
-      stopBgWatchdog();
       syncWakeLock(); // Wake Lock は非表示で自動解除されるので取り直す
-      if(bgResumeWanted && !bgUserPaused && ytPlayer && ytPlayerReady){
+      if((bgResumeWanted || wantPlaying) && !bgUserPaused && !playbackFinished && playerStarted && ytPlayer && ytPlayerReady){
         try{
           var st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
           if(st === 2){ ytPlayer.playVideo(); }
@@ -2279,6 +2289,77 @@
     if(playerStarted || (ytPlayer && ytPlayerReady)) loadCurrentVideo(true);
     else { resumeSeekSec = 0; lastKnownTimeSec = 0; playbackFinished = false; updatePlayerUI(); }
   }
+  /* ---------- 共通の再生操作（画面のボタン／車モード／ロック画面・通知欄／
+     ネイティブアプリの通知欄がすべてここを通る） ----------
+     キューが無いときは何もしない。再生・一時停止・曲切替の結果は
+     updatePlayerUI 経由で PlaylistMixerNative.setNowPlaying と
+     Media Session へ確実に通知される */
+  var controlPlayRetryTimer = null; // プレイヤー作成待ちの再生リトライ（二重に回さない）
+  function controlPlay(){
+    if(!playerQueue.length) return;
+    wantPlaying = true;
+    bgUserPaused = false;
+    if(!ytPlayer || !ytPlayerReady){
+      createYtPlayer();
+      // 作成直後は onReady 後に再生できるよう、少し待ってから再生を試みる（復元した位置から始める）
+      if(controlPlayRetryTimer) return;
+      var tries = 0;
+      controlPlayRetryTimer = setInterval(function(){
+        tries++;
+        if(!wantPlaying){ clearInterval(controlPlayRetryTimer); controlPlayRetryTimer = null; return; }
+        if(ytPlayer && ytPlayerReady){
+          clearInterval(controlPlayRetryTimer); controlPlayRetryTimer = null;
+          loadCurrentVideo(true, resumeSeekSec);
+          try{ ytPlayer.playVideo(); }catch(e){}
+        } else if(tries > 20){
+          clearInterval(controlPlayRetryTimer); controlPlayRetryTimer = null;
+          showStatus("プレイヤーの読み込み中です。もう一度押してください");
+        }
+      }, 250);
+      return;
+    }
+    if(!playerStarted){ loadCurrentVideo(true, resumeSeekSec); }
+    else {
+      try{ ytPlayer.playVideo(); }catch(e){}
+      // PLAYING イベントを待たずに表示と通知を再生中に合わせる（止められたら PAUSED 側で戻る）
+      playerIsPlaying = true;
+      updatePlayerUI();
+    }
+  }
+  function controlPause(){
+    if(!playerQueue.length) return;
+    // 自分で止めたので、自動再開の対象から外す。準備完了待ちの自動再生も取り消す
+    wantPlaying = false;
+    bgUserPaused = true; bgResumeWanted = false;
+    pendingPlayVideoId = null; pendingPlayStartSec = 0; pendingMixAutoplay = false; lastLoadAutoplay = false;
+    if(ytPlayer && ytPlayerReady){ try{ ytPlayer.pauseVideo(); }catch(e){} }
+    // PAUSED イベントが届かない場合でも、表示と通知を一時停止に確実に合わせる
+    playerIsPlaying = false;
+    persistPlayback();
+    updatePlayerUI();
+  }
+  function controlToggle(){
+    if(!playerQueue.length) return;
+    if(playerIsPlaying) controlPause();
+    else controlPlay();
+  }
+  function controlNext(){
+    if(!playerQueue.length) return;
+    goNextTrack();
+  }
+  function controlPrev(){
+    if(!playerQueue.length) return;
+    goPrevTrack();
+  }
+  /* ネイティブアプリの通知欄からの操作受け口。アプリ側は
+     evaluateJavascript 等で window.PlaylistMixerControl.play() などを呼ぶ */
+  window.PlaylistMixerControl = {
+    play: controlPlay,
+    pause: controlPause,
+    toggle: controlToggle,
+    next: controlNext,
+    prev: controlPrev
+  };
   function syncLoopBtn(){
     var modeName = playerLoopMode === 1 ? "all" : (playerLoopMode === 2 ? "one" : "off");
     var label =
@@ -2342,6 +2423,7 @@
     lastLoadAt = Date.now();
     playbackFinished = false;
     lastLoadAutoplay = !!autoplay;
+    wantPlaying = !!autoplay; // 自動再生で読み込む曲は「再生したい」状態、キューだけの曲はそうではない
     if(!ytPlayer){
       // プレイヤーがまだ無い：準備ができたらこの曲から再生できるよう保留してから作る
       if(autoplay){ pendingPlayVideoId = vid; pendingPlayStartSec = start; }
@@ -2372,6 +2454,8 @@
     var artEl = $("nowArtwork"), artPh = $("artworkPh"), seekEl0 = $("seekBar");
     if(idx < 0){
       prevPlayerIdx = -1;
+      wantPlaying = false; // キューが無いときは自動再開もしない
+      notifyNativeNowPlaying("", "", false); // 通知欄に前の曲を残さない
       updateMediaSession();
       syncSpectrum();
       setNowPlayingTitle("—");
@@ -4046,12 +4130,14 @@
        ここでは触らない。あちらの有効・無効とリンク先は refreshSettingsActions が管理する */
 
     if(!has){
+      wantPlaying = false; // 曲が無くなったら自動再開しない
       list.innerHTML = "";
       tlStopAll();
       // 曲を全部消した／ログアウトしたときは前回の続きも消す（起動直後の空の描画では消さない）
       if(playbackSessionActive) clearSavedPlayback();
       resumeSeekSec = 0;
       lastKnownTimeSec = 0;
+      notifyNativeNowPlaying("", "", false); // 通知欄に前の曲を残さない
       updateMediaSession();
       syncKeepAlive();
       syncWakeLock();
@@ -4105,6 +4191,7 @@
       playerPos = rPos;
       playerStarted = false;
       playerIsPlaying = false;
+      wantPlaying = false; // 復元直後は自動で鳴らさない（自動再開の対象にもしない）
       resumeSeekSec = restore.time || 0;
       lastKnownTimeSec = resumeSeekSec;
       playerLoopMode = restore.loopMode || 0;
@@ -4172,12 +4259,13 @@
         // 再生中の曲はそのまま流れ続ける：読み込み直さず表示だけ更新する
         updatePlayerUI();
       }
-      else if(keepDeletedCurrent && ytPlayer && ytPlayerReady){ loadCurrentVideo(keep.playing); }
+      else if(keepDeletedCurrent && ytPlayer && ytPlayerReady){ loadCurrentVideo(keep.playing || wantPlaying); }
       else if(ytPlayer && ytPlayerReady){ var mixAuto = pendingMixAutoplay; pendingMixAutoplay = false; loadCurrentVideo(mixAuto); }
       else if(ytPlayer){ var mixAuto2 = pendingMixAutoplay; pendingMixAutoplay = false; loadCurrentVideo(mixAuto2); } // 作成中のプレイヤーにも新しい先頭曲を渡す（準備完了後にその曲から再生される）
       else { createYtPlayer(); updatePlayerUI(); }
     } else {
       state.resultPlayable = false;
+      wantPlaying = false;
       pendingMixAutoplay = false; // 再生できる曲がない場合は自動再生せず、従来どおり「再生できません」の案内を出す
       var ps2 = $("playerSection"); if(ps2) ps2.hidden = true;
       var npb2 = $("noPlayBox"); if(npb2) npb2.hidden = false;
@@ -4801,35 +4889,12 @@
 
   /* ---------- サイト内プレイヤーの操作 ---------- */
   var pPlay = $("playerPlayBtn");
-  if(pPlay) pPlay.addEventListener("click", function(){
-    if(!playerQueue.length) return;
-    if(!ytPlayer || !ytPlayerReady){
-      bgUserPaused = false;
-      createYtPlayer();
-      // 作成直後は onReady 後に再生できるよう、少し待ってから再生を試みる（復元した位置から始める）
-      var tries = 0;
-      var iv = setInterval(function(){
-        tries++;
-        if(ytPlayer && ytPlayerReady){ clearInterval(iv); loadCurrentVideo(true, resumeSeekSec); try{ ytPlayer.playVideo(); }catch(e){} }
-        else if(tries > 20){ clearInterval(iv); showStatus("プレイヤーの読み込み中です。もう一度押してください"); }
-      }, 250);
-      return;
-    }
-    if(playerIsPlaying){
-      bgUserPaused = true; bgResumeWanted = false; // 自分で止めたら自動再開しない
-      ytPlayer.pauseVideo();
-      persistPlayback();
-    }
-    else {
-      bgUserPaused = false;
-      if(!playerStarted){ loadCurrentVideo(true, resumeSeekSec); }
-      else { ytPlayer.playVideo(); }
-    }
-  });
+  // 再生／一時停止は通知欄などと同じ共通処理（controlToggle）に任せる
+  if(pPlay) pPlay.addEventListener("click", function(){ controlToggle(); });
   var pPrev = $("playerPrevBtn");
-  if(pPrev) pPrev.addEventListener("click", function(){ goPrevTrack(); });
+  if(pPrev) pPrev.addEventListener("click", function(){ controlPrev(); });
   var pNext = $("playerNextBtn");
-  if(pNext) pNext.addEventListener("click", function(){ goNextTrack(); });
+  if(pNext) pNext.addEventListener("click", function(){ controlNext(); });
   var pLoop = $("playerLoopBtn");
   if(pLoop) pLoop.addEventListener("click", function(){
     // 3段階切り替え：オフ → プレイリスト全体ループ → この曲だけリピート → オフ
@@ -4962,6 +5027,7 @@
     auth.token = null; auth.scope = ""; auth.myPlaylists = []; auth.importedIds = {}; auth.channelTitle = "";
     clearSavedAuth(); // 保存したトークンも必ず消す（次回開いたときに自動で戻らないように）
     clearSavedPlayback(); // 前回の続きも消す（別のアカウントで開いたときに前のキューが戻らないように）
+    wantPlaying = false;
     bgUserPaused = true; bgResumeWanted = false;
     if(ytPlayer && ytPlayerReady){ try{ ytPlayer.stopVideo(); }catch(e){} }
     playerIsPlaying = false; playerStarted = false;
@@ -6421,9 +6487,9 @@
       sleepState.timer = setInterval(function(){
         if(Date.now() >= sleepState.deadline){
           setSleepTimer(0);
-          // タイマーで止めた場合は、アプリに戻ったときの自動再開の対象にしない
-          bgUserPaused = true; bgResumeWanted = false;
-          if(ytPlayer && ytPlayerReady){ try{ ytPlayer.pauseVideo(); }catch(e){} }
+          // タイマーで止めた場合は自動再開の対象にせず、通知欄へも一時停止を伝える
+          // （自分で止めたときと同じ共通処理）
+          controlPause();
           showStatus("スリープタイマーで再生を止めました");
           return;
         }
