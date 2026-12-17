@@ -1538,6 +1538,15 @@
   var consecutivePlayerErrors = 0; // 再生エラーが連続した回数（エラー曲ばかりのとき無限に回さないため）
   var wakeLock = null;
   var keepAliveAudio = null;
+  var resumeSeekSec = 0;     // 復元した再生位置（秒）。再生ボタンでこの位置から再開する
+  var lastKnownTimeSec = 0;  // 最後に確認できた再生位置（秒。隠れた／消された瞬間の保存用）
+  var lastKnownDurSec = 0;   // 最後に確認できた曲の長さ（秒）
+  var playbackFinished = false; // キューを最後まで再生し終わったか（終わったキューは次回復元しない）
+  var pendingRestore = null; // 前回の再生状態の復元情報 {pos,resultIdx,time,loopMode}（renderResult で消費する）
+  var pendingPlayStartSec = 0; // プレイヤー準備前に指定された再生開始位置（秒）
+  var bgRetryUntil = 0;      // 隠れた直後に再生を押し直してよい期限（ロック画面等で止めた場合と区別するため短く区切る）
+  var lastLoadAt = 0;        // 直近に曲を読み込んだ時刻（読み込み直後の位置0で続きを上書きしないため）
+  var bgWatchdogTimer = null;
   // 再生／一時停止は同じ形のSVGアイコンだけを切り替える（ボタンの見た目は状態で変えない）
   var PLAY_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
   var PAUSE_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4.4" height="14" rx="1.2"/><rect x="13.6" y="5" width="4.4" height="14" rx="1.2"/></svg>';
@@ -1934,7 +1943,7 @@
     ytPlayer = new YT.Player("ytPlayer", {
       width: "100%", height: "100%",
       videoId: vid,
-      playerVars: { autoplay: pendingMixAutoplay ? 1 : 0, playsinline: 1, rel: 0, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3 },
+      playerVars: { autoplay: pendingMixAutoplay ? 1 : 0, playsinline: 1, rel: 0, modestbranding: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, start: resumeSeekSec > 0 ? Math.floor(resumeSeekSec) : 0 },
       events: {
         onReady: function(){
           ytPlayerReady = true;
@@ -1948,10 +1957,16 @@
           } else if(pendingPlayVideoId){
             // 準備ができる前に曲送り等で指定されていた曲を、ここで読み込んで再生する
             var pv = pendingPlayVideoId; pendingPlayVideoId = null;
+            var pvStart = pendingPlayStartSec; pendingPlayStartSec = 0;
             lastLoadAutoplay = true;
             playerStarted = true; playerIsPlaying = true;
-            try{ ytPlayer.loadVideoById(pv); }catch(e){}
+            try{ ytPlayer.loadVideoById(pvStart > 0 ? { videoId: pv, startSeconds: pvStart } : pv); }catch(e){}
             scheduleAutoplayKick();
+          } else if(resumeSeekSec > 0){
+            // 前回の続きを復元した直後：再生は始めず、続きの位置でキューしておく（再生ボタンでその位置から再開）
+            var curIdx0 = currentResultIdx();
+            var curVid0 = curIdx0 >= 0 && state.result[curIdx0] ? state.result[curIdx0].videoId : null;
+            if(curVid0){ try{ ytPlayer.cueVideoById({ videoId: curVid0, startSeconds: resumeSeekSec }); }catch(e){} }
           }
           updatePlayerUI();
         },
@@ -1978,8 +1993,13 @@
   }
   function onYtStateChange(e){
     if(!window.YT) return;
-    if(e.data === YT.PlayerState.PLAYING){ playerIsPlaying = true; playerStarted = true; consecutivePlayerErrors = 0; kickReloadKey = ""; }
-    else if(e.data === YT.PlayerState.PAUSED){ playerIsPlaying = false; }
+    if(e.data === YT.PlayerState.PLAYING){ playerIsPlaying = true; playerStarted = true; consecutivePlayerErrors = 0; kickReloadKey = ""; playbackFinished = false; resumeSeekSec = 0; }
+    else if(e.data === YT.PlayerState.PAUSED){
+      playerIsPlaying = false;
+      // 表示中に止まったのは自分の操作なので、アプリに戻ったときの自動再開対象から外す
+      // （隠れている間にブラウザ／OSに止められた場合は、戻ってきたら再開する）
+      if(!document.hidden) bgResumeWanted = false;
+    }
     else if(e.data === YT.PlayerState.CUED){
       // 自動再生のつもりで読み込んだのにキュー済みのまま止まっていたら、その場で再生を始める
       if(lastLoadAutoplay && ytPlayer){ try{ ytPlayer.playVideo(); }catch(err2){} }
@@ -1988,11 +2008,14 @@
       playerIsPlaying = false;
       if(playerLoopMode === 2 && playerQueue.length){
         // この曲だけリピート：同じ曲を先頭から再生し直す
-        if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(0, true); ytPlayer.playVideo(); playerIsPlaying = true; playerStarted = true; updatePlayerUI(); return; }catch(err){} }
+        if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(0, true); ytPlayer.playVideo(); playerIsPlaying = true; playerStarted = true; lastKnownTimeSec = 0; updatePlayerUI(); return; }catch(err){} }
         loadCurrentVideo(true); return;
       }
       if(playerPos < playerQueue.length - 1){ playerPos++; loadCurrentVideo(true); return; }
       if(playerLoopMode === 1 && playerQueue.length){ playerPos = 0; loadCurrentVideo(true); return; }
+      // 最後まで再生し終わった：次回開いたときに終わったキューを復元しないよう記録する
+      playbackFinished = true;
+      bgResumeWanted = false;
     }
     updatePlayerUI();
   }
@@ -2014,7 +2037,8 @@
       if(t.videoId){
         artwork = [
           { src: "https://i.ytimg.com/vi/" + t.videoId + "/hqdefault.jpg", sizes: "480x360", type: "image/jpeg" },
-          { src: "https://i.ytimg.com/vi/" + t.videoId + "/mqdefault.jpg", sizes: "320x180", type: "image/jpeg" }
+          { src: "https://i.ytimg.com/vi/" + t.videoId + "/mqdefault.jpg", sizes: "320x180", type: "image/jpeg" },
+          { src: "https://i.ytimg.com/vi/" + t.videoId + "/default.jpg", sizes: "120x90", type: "image/jpeg" }
         ];
       }
       navigator.mediaSession.metadata = new MediaMetadata({
@@ -2023,20 +2047,66 @@
         album: t.source || "",
         artwork: artwork
       });
-      navigator.mediaSession.playbackState = playerIsPlaying ? "playing" : (playerStarted ? "paused" : "none");
+      navigator.mediaSession.playbackState = playerIsPlaying ? "playing" : ((playerStarted || resumeSeekSec > 0) ? "paused" : "none");
+      // ロック画面／通知のシーク表示に、曲の長さと現在位置も渡す（再生・一時停止・曲切替のたびにここで更新される）
+      var msDur = (typeof t.durationSec === "number" && t.durationSec > 0) ? t.durationSec : lastKnownDurSec;
+      if(msDur > 0 && navigator.mediaSession.setPositionState){
+        try{
+          navigator.mediaSession.setPositionState({
+            duration: msDur,
+            playbackRate: playerIsPlaying ? 1 : 0,
+            position: Math.min(Math.max(playbackTimeNow(), 0), msDur)
+          });
+        }catch(e){}
+      }
       var setHandler = function(action, fn){
         try{ navigator.mediaSession.setActionHandler(action, fn); }catch(e){}
       };
       setHandler("play", function(){
         bgUserPaused = false;
-        if(ytPlayer && ytPlayerReady){ if(!playerStarted) loadCurrentVideo(true); else ytPlayer.playVideo(); }
+        if(ytPlayer && ytPlayerReady){ if(!playerStarted) loadCurrentVideo(true, resumeSeekSec); else ytPlayer.playVideo(); }
         else { var b = $("playerPlayBtn"); if(b) b.click(); }
       });
-      setHandler("pause", function(){ bgUserPaused = true; bgResumeWanted = false; if(ytPlayer && ytPlayerReady) ytPlayer.pauseVideo(); });
+      setHandler("pause", function(){
+        bgUserPaused = true; bgResumeWanted = false;
+        if(ytPlayer && ytPlayerReady) ytPlayer.pauseVideo();
+        persistPlayback();
+      });
+      setHandler("stop", function(){
+        bgUserPaused = true; bgResumeWanted = false;
+        if(ytPlayer && ytPlayerReady) ytPlayer.pauseVideo();
+        persistPlayback();
+      });
       setHandler("nexttrack", function(){ goNextTrack(); });
       setHandler("previoustrack", function(){ goPrevTrack(); });
       setHandler("seekto", function(details){
-        if(ytPlayer && ytPlayerReady && details && typeof details.seekTime === "number"){ try{ ytPlayer.seekTo(details.seekTime, true); }catch(e){} }
+        if(details && typeof details.seekTime === "number"){
+          lastKnownTimeSec = details.seekTime;
+          if(!playerStarted) resumeSeekSec = details.seekTime;
+          if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(details.seekTime, true); }catch(e){} }
+          persistPlayback(details.seekTime);
+          updateMediaSession();
+        }
+      });
+      setHandler("seekbackward", function(details){
+        var off = (details && typeof details.seekOffset === "number" && details.seekOffset > 0) ? details.seekOffset : 10;
+        var target = Math.max(0, playbackTimeNow() - off);
+        lastKnownTimeSec = target;
+        if(!playerStarted) resumeSeekSec = target;
+        if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(target, true); }catch(e){} }
+        persistPlayback(target);
+        updateMediaSession();
+      });
+      setHandler("seekforward", function(details){
+        var off = (details && typeof details.seekOffset === "number" && details.seekOffset > 0) ? details.seekOffset : 10;
+        var dur2 = lastKnownDurSec || 0;
+        var target = playbackTimeNow() + off;
+        if(dur2 > 0) target = Math.min(target, dur2);
+        lastKnownTimeSec = target;
+        if(!playerStarted) resumeSeekSec = target;
+        if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(target, true); }catch(e){} }
+        persistPlayback(target);
+        updateMediaSession();
       });
     }catch(e){ /* Media Session 非対応環境では何もしない */ }
   }
@@ -2057,15 +2127,35 @@
       v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
       wstr(36, "data"); v.setUint32(40, len, true);
       for(var i = 0; i < len; i++) v.setUint8(44 + i, 128); // 8bit PCM の無音は 128
-      keepAliveAudio = new Audio(URL.createObjectURL(new Blob([buf], { type: "audio/wav" })));
+      keepAliveAudio = document.createElement("audio");
+      keepAliveAudio.src = URL.createObjectURL(new Blob([buf], { type: "audio/wav" }));
       keepAliveAudio.loop = true;
+      keepAliveAudio.preload = "auto";
+      keepAliveAudio.setAttribute("playsinline", "");
+      keepAliveAudio.setAttribute("aria-hidden", "true");
+      keepAliveAudio.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:0;bottom:0";
+      if(document.body) document.body.appendChild(keepAliveAudio);
+      // OSの割り込み等で無音再生が止められても、再生を続けたい間は流し直す（間隔を空けて暴走を防ぐ）
+      var lastKeepAliveRetry = 0;
+      keepAliveAudio.addEventListener("pause", function(){
+        if(!shouldKeepAlive()) return;
+        var now = Date.now();
+        if(now - lastKeepAliveRetry < 1000) return;
+        lastKeepAliveRetry = now;
+        setTimeout(function(){ syncKeepAlive(); }, 300);
+      });
     }catch(e){ keepAliveAudio = null; }
     return keepAliveAudio;
+  }
+  // 無音再生を続ける条件：再生中か、隠れる直前まで再生していて自分では止めていないとき。
+  // 隠れた瞬間にYouTube側だけ止められても、こちらが流れ続けることでページが止められにくくなる
+  function shouldKeepAlive(){
+    return playerIsPlaying || (bgResumeWanted && !bgUserPaused && playerStarted);
   }
   function syncKeepAlive(){
     var a = ensureKeepAliveAudio();
     if(!a) return;
-    if(playerIsPlaying){
+    if(shouldKeepAlive()){
       var p = a.play();
       if(p && p.catch) p.catch(function(){});
     } else {
@@ -2074,44 +2164,83 @@
   }
   function syncWakeLock(){
     if(!("wakeLock" in navigator)) return;
-    if(playerIsPlaying){
+    if(playerIsPlaying && !document.hidden){
       if(!wakeLock){
         try{
           navigator.wakeLock.request("screen").then(function(wl){
             wakeLock = wl;
-            wl.addEventListener("release", function(){ if(wakeLock === wl) wakeLock = null; });
+            wl.addEventListener("release", function(){
+              if(wakeLock === wl) wakeLock = null;
+              // 表示中に解除されたら取り直す（隠れたときの自動解除では取り直さない）
+              if(playerIsPlaying && !document.hidden) syncWakeLock();
+            });
           }).catch(function(){});
         }catch(e){}
       }
-    } else if(wakeLock){
+    } else if(wakeLock && !playerIsPlaying){
       try{ wakeLock.release(); }catch(e){}
       wakeLock = null;
     }
   }
+  /* 隠れている間の見張り：隠れた直後にブラウザ／OSに止められたら、短い間だけ再生を押し直す。
+     ロック画面や車側で自分で止めた場合（media session の pause が届く）と戦わないよう、
+     押し直しは隠れてから10秒までにする。無音再生の維持はその後も続ける */
+  function startBgWatchdog(){
+    if(bgWatchdogTimer) return;
+    bgWatchdogTimer = setInterval(function(){
+      if(!document.hidden || !bgResumeWanted || bgUserPaused) return;
+      syncKeepAlive();
+      if(Date.now() > bgRetryUntil) return;
+      if(ytPlayer && ytPlayerReady){
+        try{
+          if(ytPlayer.getPlayerState && ytPlayer.getPlayerState() === 2) ytPlayer.playVideo();
+        }catch(e){}
+      }
+    }, 1500);
+  }
+  function stopBgWatchdog(){
+    if(bgWatchdogTimer){ clearInterval(bgWatchdogTimer); bgWatchdogTimer = null; }
+  }
   document.addEventListener("visibilitychange", function(){
     if(document.hidden){
+      // ホームに戻る／他のアプリへ切り替える瞬間に、続きを保存しておく（そのまま消されても復元できるように）
+      persistPlayback();
       if(playerIsPlaying){
         bgResumeWanted = true; bgUserPaused = false;
+        bgRetryUntil = Date.now() + 10000;
+        syncKeepAlive(); // 無音再生を止めずに流し続ける
         // 隠れる瞬間に止められても流し続けるよう、その場でもう一度再生を伝える
         if(ytPlayer && ytPlayerReady){ try{ ytPlayer.playVideo(); }catch(e){} }
+        startBgWatchdog();
       }
     } else {
+      stopBgWatchdog();
       syncWakeLock(); // Wake Lock は非表示で自動解除されるので取り直す
       if(bgResumeWanted && !bgUserPaused && ytPlayer && ytPlayerReady){
         try{
-          if(ytPlayer.getPlayerState && ytPlayer.getPlayerState() === 2){ ytPlayer.playVideo(); }
+          var st = ytPlayer.getPlayerState ? ytPlayer.getPlayerState() : -1;
+          if(st === 2){ ytPlayer.playVideo(); }
+          else if(st === 5 || st === -1){
+            // プレイヤーが未開始／キュー済みに落とされていたら、保存した位置から読み込み直して再開する
+            loadCurrentVideo(true, lastKnownTimeSec);
+          }
         }catch(e){}
       }
       bgResumeWanted = false;
+      syncKeepAlive();
     }
   });
+  // タスク一覧から消される／ページが破棄される直前にも続きを保存する
+  window.addEventListener("pagehide", function(){ persistPlayback(); });
+  document.addEventListener("freeze", function(){ persistPlayback(); });
   function goNextTrack(){
     if(!playerQueue.length) return;
     if(playerPos < playerQueue.length - 1){ playerPos++; }
     else if(playerLoopMode === 1 && playerQueue.length > 1){ playerPos = 0; }
     else return;
     // 再生を始めている／プレイヤー準備済みなら送った先の曲を確実に再生する。まだ一度も再生していないときは表示だけ進める
-    if(playerStarted || (ytPlayer && ytPlayerReady)) loadCurrentVideo(true); else updatePlayerUI();
+    if(playerStarted || (ytPlayer && ytPlayerReady)) loadCurrentVideo(true);
+    else { resumeSeekSec = 0; lastKnownTimeSec = 0; playbackFinished = false; updatePlayerUI(); }
   }
   function goPrevTrack(){
     if(!playerQueue.length) return;
@@ -2119,7 +2248,8 @@
     else if(playerLoopMode === 1 && playerQueue.length > 1){ playerPos = playerQueue.length - 1; }
     else return;
     // 次へと同じく、再生中なら送った先の曲を確実に再生する
-    if(playerStarted || (ytPlayer && ytPlayerReady)) loadCurrentVideo(true); else updatePlayerUI();
+    if(playerStarted || (ytPlayer && ytPlayerReady)) loadCurrentVideo(true);
+    else { resumeSeekSec = 0; lastKnownTimeSec = 0; playbackFinished = false; updatePlayerUI(); }
   }
   function syncLoopBtn(){
     var modeName = playerLoopMode === 1 ? "all" : (playerLoopMode === 2 ? "one" : "off");
@@ -2173,27 +2303,33 @@
       if(i === 0) autoplayKickTimer = tm;
     });
   }
-  function loadCurrentVideo(autoplay){
+  function loadCurrentVideo(autoplay, startSec){
     var idx = currentResultIdx();
     if(idx < 0) return;
     var vid = state.result[idx] && state.result[idx].videoId;
     if(!vid) return;
+    var start = (typeof startSec === "number" && isFinite(startSec) && startSec > 0) ? startSec : 0;
+    resumeSeekSec = start;
+    lastKnownTimeSec = start;
+    lastLoadAt = Date.now();
+    playbackFinished = false;
     lastLoadAutoplay = !!autoplay;
     if(!ytPlayer){
       // プレイヤーがまだ無い：準備ができたらこの曲から再生できるよう保留してから作る
-      if(autoplay) pendingPlayVideoId = vid;
+      if(autoplay){ pendingPlayVideoId = vid; pendingPlayStartSec = start; }
       createYtPlayer();
       updatePlayerUI();
       return;
     }
     if(!ytPlayerReady){
       // 作成中：準備ができたら読み込んで再生する（ここで打ち切ると曲送り後に再生が始まらない）
-      if(autoplay) pendingPlayVideoId = vid;
+      if(autoplay){ pendingPlayVideoId = vid; pendingPlayStartSec = start; }
       updatePlayerUI();
       return;
     }
     var ph2 = $("playerPlaceholder"); if(ph2) ph2.hidden = true;
-    if(autoplay) ytPlayer.loadVideoById(vid); else ytPlayer.cueVideoById(vid);
+    if(autoplay) ytPlayer.loadVideoById(start > 0 ? { videoId: vid, startSeconds: start } : vid);
+    else ytPlayer.cueVideoById(start > 0 ? { videoId: vid, startSeconds: start } : vid);
     playerStarted = !!autoplay;
     playerIsPlaying = !!autoplay;
     if(autoplay) scheduleAutoplayKick();
@@ -2202,6 +2338,7 @@
   function updatePlayerUI(){
     syncKeepAlive();
     syncWakeLock();
+    persistPlayback(); // 曲切替・再生／一時停止のたびに続きを保存する
     var titleEl = $("nowPlayingTitle"), artistEl = $("nowPlayingArtist"), playBtn = $("playerPlayBtn");
     var idx = currentResultIdx();
     var artEl = $("nowArtwork"), artPh = $("artworkPh"), seekEl0 = $("seekBar");
@@ -2255,9 +2392,11 @@
       seekTrackIdx = idx;
       var seekEl1 = $("seekBar"), sc1 = $("seekCur"), sd1 = $("seekDur");
       var durInit = trackUnknown(t) ? 0 : t.durationSec;
-      /* 長さが分からない曲ではシークバーが効かない見た目（無効化）にしておく。実測できたら applyMeasuredDuration で戻す */
-      if(seekEl1){ seekEl1.disabled = trackUnknown(t); seekEl1.value = 0; seekEl1.max = durInit; syncSeekFill(seekEl1); }
-      if(sc1) sc1.textContent = "0:00";
+      /* 長さが分からない曲ではシークバーが効かない見た目（無効化）にしておく。実測できたら applyMeasuredDuration で戻す。
+         前回の続きを復元したときは、シークバーも続きの位置から表示する */
+      var seekInit = (!playerStarted && resumeSeekSec > 0) ? resumeSeekSec : 0;
+      if(seekEl1){ seekEl1.disabled = trackUnknown(t); seekEl1.max = durInit; seekEl1.value = durInit > 0 ? Math.min(seekInit, durInit) : seekInit; syncSeekFill(seekEl1); }
+      if(sc1) sc1.textContent = fmt(seekInit);
       if(sd1) sd1.textContent = durInit ? fmt(durInit) : "長さ不明";
     }
     if(playBtn){ playBtn.disabled = false; playBtn.innerHTML = playerIsPlaying ? PAUSE_ICON : PLAY_ICON; playBtn.setAttribute("aria-label", playerIsPlaying ? "一時停止" : "再生"); }
@@ -2515,6 +2654,174 @@
     seekTrackIdx = -1;
   }
 
+  /* ---------- 前回の再生状態の保存と復元 ----------
+     ホームに戻る・他のアプリへ切り替えるだけでなく、タスク一覧から消されても、
+     開き直したら前回の再生画面・曲・位置に戻れるよう、キューと再生位置を
+     localStorage に随時保存する。キュー（曲一覧）は変わったときだけ書き直し、
+     位置などの小さい情報は数秒ごと＋隠れる瞬間＋曲切替時に書き直す。
+     復元後は自動では鳴らさず、続きの位置で止めた状態にする（再生ボタン1回で再開）。
+     ログインが切れていてもキュー自体は再生できるので、復元はログイン成功を待たない */
+  var LS_PLAYBACK_QUEUE_KEY = "ytmixer_playback_queue";
+  var LS_PLAYBACK_META_KEY = "ytmixer_playback_meta";
+  var playbackQueueSig = null;   // 保存済みキューの署名（同じキューを何度も書き直さないため）
+  var playbackSessionActive = false; // 本体に入った後だけ保存する（起動直後の空の描画で前回の続きを消さないため）
+  var playbackRestoreDone = false;   // 復元は開いたときの1回だけ
+  var lastSelectedKeys = [];     // 最後に確認できた選択中プレイリストのキー（プレイリスト未読み込み時に上書きしないため）
+  function playbackTimeNow(){
+    if(ytPlayer && ytPlayerReady){
+      try{
+        var c = ytPlayer.getCurrentTime();
+        if(typeof c === "number" && isFinite(c) && c >= 0){
+          // 復元直後・読み込み直後でプレイヤーがまだ続きの位置に来ていないときは、保存した位置を優先する
+          if(c < lastKnownTimeSec - 2 && ((!playerStarted && resumeSeekSec > 0) || Date.now() - lastLoadAt < 4000)){
+            return lastKnownTimeSec;
+          }
+          return c;
+        }
+      }catch(e){}
+    }
+    if(!playerStarted && resumeSeekSec > 0) return resumeSeekSec;
+    return lastKnownTimeSec || 0;
+  }
+  function playbackQueueSignature(){
+    var h = 0;
+    state.result.forEach(function(t){
+      var str = (t.videoId || "") + "|" + (t.durationSec || 0) + "|" + (t.title || "") + ";";
+      for(var i = 0; i < str.length; i++){ h = ((h << 5) - h + str.charCodeAt(i)) | 0; }
+    });
+    return state.result.length + ":" + h;
+  }
+  function persistPlayback(timeOverride){
+    if(!playbackSessionActive) return;
+    if(!state.result.length || !playerQueue.length) return; // 空の状態では前回の続きを上書きしない
+    var idx = currentResultIdx();
+    if(idx < 0 || !state.result[idx]) return;
+    try{
+      var sig = playbackQueueSignature();
+      if(sig !== playbackQueueSig){
+        localStorage.setItem(LS_PLAYBACK_QUEUE_KEY, JSON.stringify({
+          tracks: state.result.map(function(t){
+            return {
+              title: t.title || "", artist: t.artist || "", videoId: t.videoId || null,
+              durationSec: (typeof t.durationSec === "number" && t.durationSec > 0) ? t.durationSec : null,
+              source: t.source || "", color: t.color || ACCENT_COLOR
+            };
+          }),
+          dedupeRemoved: state.lastDedupeRemoved || 0,
+          excludedRemoved: state.lastExcludedRemoved || 0
+        }));
+        playbackQueueSig = sig;
+      }
+      if(state.playlists.length){
+        lastSelectedKeys = state.playlists.filter(function(pl){ return pl.included; }).map(function(pl){ return plKey(pl); });
+      }
+      var time = (typeof timeOverride === "number" && isFinite(timeOverride) && timeOverride >= 0)
+        ? timeOverride : playbackTimeNow();
+      localStorage.setItem(LS_PLAYBACK_META_KEY, JSON.stringify({
+        v: 1,
+        pos: playerPos,
+        resultIdx: idx,
+        videoId: state.result[idx].videoId || null,
+        time: Math.round(time * 10) / 10,
+        loopMode: playerLoopMode,
+        mode: state.mode,
+        dedupe: !!state.dedupe,
+        selected: lastSelectedKeys,
+        wasPlaying: !!playerIsPlaying,
+        started: !!playerStarted,
+        finished: !!playbackFinished,
+        savedAt: Date.now()
+      }));
+    }catch(e){ /* 保存できなくても再生は続行 */ }
+  }
+  function clearSavedPlayback(){
+    playbackQueueSig = null;
+    try{
+      localStorage.removeItem(LS_PLAYBACK_QUEUE_KEY);
+      localStorage.removeItem(LS_PLAYBACK_META_KEY);
+    }catch(e){ /* 消せなくても動作は続行 */ }
+  }
+  function loadSavedPlayback(){
+    try{
+      var q = JSON.parse(localStorage.getItem(LS_PLAYBACK_QUEUE_KEY) || "null");
+      var m = JSON.parse(localStorage.getItem(LS_PLAYBACK_META_KEY) || "null");
+      if(!q || !Array.isArray(q.tracks) || !q.tracks.length || q.tracks.length > 2000) return null;
+      if(!m || typeof m !== "object") return null;
+      var tracks = [];
+      for(var i = 0; i < q.tracks.length; i++){
+        var t = q.tracks[i];
+        if(!t || typeof t !== "object") return null;
+        tracks.push({
+          title: String(t.title || ""), artist: String(t.artist || ""),
+          videoId: (typeof t.videoId === "string" && t.videoId) ? t.videoId : null,
+          durationSec: (typeof t.durationSec === "number" && t.durationSec > 0) ? t.durationSec : null,
+          source: String(t.source || ""), color: String(t.color || ACCENT_COLOR)
+        });
+      }
+      if(!tracks.some(function(t){ return !!t.videoId; })) return null;
+      return {
+        tracks: tracks,
+        dedupeRemoved: (typeof q.dedupeRemoved === "number") ? q.dedupeRemoved : 0,
+        excludedRemoved: (typeof q.excludedRemoved === "number") ? q.excludedRemoved : 0,
+        meta: m
+      };
+    }catch(e){ return null; }
+  }
+  function hasSavedPlayback(){
+    var saved = loadSavedPlayback();
+    return !!(saved && !saved.meta.finished);
+  }
+  /* 開き直したときの復元：前回のキュー・曲・位置・ループ・ミックス設定を戻し、再生画面を開く。
+     音は自動で鳴らさず、続きの位置で止めた状態にする（再生ボタン1回でその位置から再開） */
+  function restorePlaybackIfAny(){
+    if(playbackRestoreDone) return;
+    playbackRestoreDone = true;
+    playbackSessionActive = true;
+    if(state.result.length) return; // 既にキューがある（再ログイン等）ときは今の再生を触らない
+    if(typeof pendingSharedMix !== "undefined" && pendingSharedMix) return; // 共有リンクで開いたときはそちらの組み合わせを優先する
+    var saved = loadSavedPlayback();
+    if(!saved) return;
+    var meta = saved.meta;
+    if(meta.finished){ clearSavedPlayback(); return; }
+    var tracks = saved.tracks;
+    applyKnownDurations(tracks);
+    // 再生できる曲の並び（playerQueue 相当）から、前回の曲の位置を求める
+    var playable = [];
+    tracks.forEach(function(t, i){ if(t.videoId) playable.push(i); });
+    var resultIdx = (typeof meta.resultIdx === "number") ? Math.floor(meta.resultIdx) : -1;
+    var pos = playable.indexOf(resultIdx);
+    if(pos < 0 && meta.videoId){
+      for(var i = 0; i < playable.length; i++){
+        if(tracks[playable[i]].videoId === meta.videoId){ pos = i; resultIdx = playable[i]; break; }
+      }
+    }
+    if(pos < 0){ pos = Math.min(Math.max(0, Math.floor(meta.pos) || 0), playable.length - 1); resultIdx = playable[pos]; }
+    var time = (typeof meta.time === "number" && isFinite(meta.time) && meta.time > 0) ? meta.time : 0;
+    var cur = tracks[resultIdx];
+    var dur = cur && typeof cur.durationSec === "number" ? cur.durationSec : 0;
+    // 曲の終わり際で消されていたら、次の曲の先頭からにする（最後の曲なら終わったものとして復元しない）
+    if(dur > 0 && time >= dur - 1 && !meta.wasPlaying){
+      if(pos < playable.length - 1){ pos++; resultIdx = playable[pos]; time = 0; }
+      else if(meta.loopMode !== 1){ clearSavedPlayback(); return; }
+      else { pos = 0; resultIdx = playable[0]; time = 0; }
+    }
+    state.result = tracks;
+    state.lastDedupeRemoved = saved.dedupeRemoved;
+    state.lastExcludedRemoved = saved.excludedRemoved;
+    var validModes = ["append", "interleave", "spread", "shuffle"];
+    if(validModes.indexOf(meta.mode) > -1) state.mode = meta.mode;
+    if(typeof meta.dedupe === "boolean") state.dedupe = meta.dedupe;
+    if(Array.isArray(meta.selected)) lastSelectedKeys = meta.selected.filter(function(k){ return typeof k === "string"; });
+    applyMixSettingsUI();
+    persistMixSettings();
+    playerLoopMode = (meta.loopMode === 1 || meta.loopMode === 2) ? meta.loopMode : 0;
+    playbackFinished = false;
+    pendingRestore = { pos: pos, resultIdx: resultIdx, time: time, loopMode: playerLoopMode };
+    renderResult();
+    goToStep(3);
+    syncLoopBtn();
+  }
+
   /* ---------- YouTube ログイン連携の状態 ---------- */
   var EMBEDDED_CLIENT_ID = "913962917158-jcq6scojs113gge6mqep3b9hgiviuegg.apps.googleusercontent.com";
   /* ---------- 前回の選択を覚える（プレイリストのID／名前 → 選択状態） ---------- */
@@ -2528,6 +2835,7 @@
   function persistSelection(){
     state.playlists.forEach(function(p){ savedSel[plKey(p)] = !!p.included; });
     try{ localStorage.setItem(LS_SEL_KEY, JSON.stringify(savedSel)); }catch(e){ /* 保存できなくても動作は続行 */ }
+    persistPlayback(); // 選択中プレイリストも前回の再生状態へ随時反映する
   }
   /* ---------- 再生中に実測した曲の長さ（動画ID → 秒。端末に保存） ----------
      再生画面で分かった長さをここに覚えておき、「選ぶ」画面・下部ボタンの合計にも
@@ -3008,6 +3316,7 @@
   var LS_MIX_KEY = "ytmixer_mix_settings";
   function persistMixSettings(){
     try{ localStorage.setItem(LS_MIX_KEY, JSON.stringify({ mode: state.mode, dedupe: !!state.dedupe })); }catch(e){ /* 保存できなくても動作は続行 */ }
+    persistPlayback(); // ミックス設定も前回の再生状態へ随時反映する
   }
   function restoreMixSettings(){
     var saved = null;
@@ -3536,6 +3845,10 @@
     state.lastDedupeRemoved = m.dedupeRemoved;
     state.lastExcludedRemoved = m.excludedRemoved;
     state.result = m.tracks;
+    playbackSessionActive = true;
+    playbackFinished = false;
+    resumeSeekSec = 0;
+    lastKnownTimeSec = 0;
     refreshGroupChipOrder(); // ミックス作成後も並べ替えの反映タイミング（プルダウンの並びは「選ぶ」画面に戻ったときに変わる）
     pendingMixAutoplay = true; // このボタンのタップをきっかけに、再生画面へ移ったら先頭の曲から自動で流す
     renderResult();
@@ -3694,6 +4007,7 @@
       var sd = $("seekDur"); if(sd) sd.textContent = fmt(rounded);
     }
     renderStats();
+    persistPlayback(); // 実測した長さも保存済みキューへ反映する
   }
   function renderResult(){
     var list = $("resultList"), notice = $("resultNotice");
@@ -3704,6 +4018,13 @@
     if(!has){
       list.innerHTML = "";
       tlStopAll();
+      // 曲を全部消した／ログアウトしたときは前回の続きも消す（起動直後の空の描画では消さない）
+      if(playbackSessionActive) clearSavedPlayback();
+      resumeSeekSec = 0;
+      lastKnownTimeSec = 0;
+      updateMediaSession();
+      syncKeepAlive();
+      syncWakeLock();
       var tf0 = $("tracklistFold"); if(tf0) tf0.hidden = true;
       notice.hidden = true;
       state.resultPlayable = false;
@@ -3744,6 +4065,22 @@
       } else if(ytPlayer && ytPlayerReady){
         try{ ytPlayer.stopVideo(); }catch(e){}
       }
+    }
+    /* 前回の続きの復元：曲の位置と再生位置を戻し、音は鳴らさず続きの位置で止める */
+    var restore = pendingRestore; pendingRestore = null;
+    var restoreCue = false;
+    if(restore && playerQueue.length){
+      var rPos = playerQueue.indexOf(restore.resultIdx);
+      if(rPos < 0) rPos = Math.min(Math.max(0, restore.pos || 0), playerQueue.length - 1);
+      playerPos = rPos;
+      playerStarted = false;
+      playerIsPlaying = false;
+      resumeSeekSec = restore.time || 0;
+      lastKnownTimeSec = resumeSeekSec;
+      playerLoopMode = restore.loopMode || 0;
+      seekTrackIdx = -1; // シークバーを続きの位置で初期化させる
+      prevPlayerIdx = currentResultIdx(); // スライド演出は出さない
+      restoreCue = true;
     }
     var tf1 = $("tracklistFold"); if(tf1) tf1.hidden = false;
     var tc1 = $("tracklistCount"); if(tc1) tc1.textContent = "全" + state.result.length + "曲";
@@ -3795,7 +4132,13 @@
       notice.hidden = true;
       notice.textContent = "";
       // プレイヤーの準備（API準備済みなら作成、未準備なら onYouTubeIframeAPIReady で作成）
-      if(keepVideoLoaded){
+      if(restoreCue){
+        // 前回の続き：再生は始めず、続きの位置でキューする（再生ボタン1回でその位置から再開）
+        if(ytPlayer && ytPlayerReady) loadCurrentVideo(false, resumeSeekSec);
+        else if(ytPlayer){ pendingPlayVideoId = null; pendingPlayStartSec = 0; updatePlayerUI(); }
+        else { createYtPlayer(); updatePlayerUI(); }
+      }
+      else if(keepVideoLoaded){
         // 再生中の曲はそのまま流れ続ける：読み込み直さず表示だけ更新する
         updatePlayerUI();
       }
@@ -3843,11 +4186,14 @@
   }
   /* ---------- 初回ログイン画面（ゲート）と本体の切り替え ---------- */
   function enterApp(){
+    var alreadyIn = !$("appView").hidden;
     $("gateView").hidden = true;
     $("appView").hidden = false;
     $("bottomBar").hidden = false;
     document.body.classList.remove("gate-mode");
+    if(alreadyIn) return; // サイレント更新の成功などで二重に呼ばれても、今の画面を巻き戻さない
     goToStep(1);
+    restorePlaybackIfAny(); // 前回の再生画面・曲・位置があれば、そちらへ戻す
   }
   function showGate(){
     $("gateView").hidden = false;
@@ -3870,6 +4216,8 @@
         expiresAt: Date.now() + ((typeof expiresInSec === "number" && expiresInSec > 0) ? expiresInSec : 3600) * 1000
       }));
     }catch(e){ /* 保存できなくても動作は続行 */ }
+    tokenRefreshRetryCount = 0;
+    scheduleTokenRefresh(); // 期限の5分前に、裏で自動更新する予約を入れる
   }
   function loadSavedAuth(){
     try{
@@ -3879,6 +4227,7 @@
     }catch(e){ return null; }
   }
   function clearSavedAuth(){
+    if(tokenRefreshTimer){ clearTimeout(tokenRefreshTimer); tokenRefreshTimer = null; }
     try{ localStorage.removeItem(LS_TOKEN_KEY); }catch(e){ /* 消せなくても動作は続行 */ }
   }
   /* 保存済みトークンがまだ余裕を持って有効なら、メモリへ読み込んで true を返す */
@@ -3888,15 +4237,23 @@
       auth.token = saved.token;
       auth.scope = saved.scope || READ_SCOPE;
       setBadge(true, "ログイン中");
+      scheduleTokenRefresh(); // 期限の5分前に裏で自動更新する
       return true;
     }
     return false;
   }
-  /* セッション切れ：保存したトークンも消して、ログイン画面へ戻す */
+  /* キュー再生中かどうか（ログインが切れても画面を飛ばさない判定） */
+  function hasActivePlayback(){
+    return playerQueue.length > 0 && (playerIsPlaying || playerStarted || currentStep === 3);
+  }
+  /* セッション切れ：再生中・キュー再生中はログイン画面へ飛ばさず再生を続ける。
+     プレイリスト再取得などAPIが必要な操作のときに、改めてログインを促す。
+     再生していないときだけ、保存したトークンを消してログイン画面へ戻す */
   function expireSession(){
     auth.token = null; auth.scope = "";
-    clearSavedAuth();
     setBadge(false, "要ログイン");
+    if(hasActivePlayback()) return;
+    clearSavedAuth();
     showGate();
     showStatus("ログインの有効期限が切れました。もう一度ログインしてください");
   }
@@ -3954,32 +4311,99 @@
     p.then(function(){ if(silentRefreshInFlight === p) silentRefreshInFlight = null; });
     return p;
   }
+  /* サイレント更新を、間隔を空けて数回まで再試行する（通信の一時的な失敗や、
+     Googleログインの読み込み遅れで1回目が失敗しても、ログイン画面を出さずに済むように） */
+  function refreshTokenWithRetry(maxAttempts){
+    var attempts = Math.max(1, maxAttempts || 1);
+    var waits = [1500, 5000, 15000];
+    function attempt(n){
+      return refreshTokenSilently().then(function(ok){
+        if(ok || n >= attempts) return ok;
+        return new Promise(function(resolve){ setTimeout(resolve, waits[Math.min(n - 1, waits.length - 1)]); })
+          .then(function(){ return attempt(n + 1); });
+      });
+    }
+    return attempt(1);
+  }
+  /* トークン期限の5分前に、裏で自動更新する。失敗したら間隔を空けて数回再試行し、
+     それでもダメなときは、再生中なら画面を飛ばさずそのまま再生を続ける
+     （次に表示へ戻ったとき／APIが必要な操作のときに改めて試す） */
+  var tokenRefreshTimer = null;
+  var tokenRefreshRetryCount = 0;
+  function scheduleTokenRefresh(){
+    if(tokenRefreshTimer){ clearTimeout(tokenRefreshTimer); tokenRefreshTimer = null; }
+    var saved = loadSavedAuth();
+    if(!saved) return;
+    var delay = saved.expiresAt - TOKEN_MARGIN_MS - Date.now();
+    if(delay < 0) delay = 0;
+    tokenRefreshTimer = setTimeout(proactiveRefreshToken, delay);
+  }
+  function proactiveRefreshToken(){
+    tokenRefreshTimer = null;
+    refreshTokenSilently().then(function(ok){
+      if(ok) return; // 成功時は saveAuthToken が次の期限に合わせて予約し直す
+      tokenRefreshRetryCount++;
+      var waits = [30000, 120000, 300000];
+      if(tokenRefreshRetryCount <= waits.length){
+        tokenRefreshTimer = setTimeout(proactiveRefreshToken, waits[tokenRefreshRetryCount - 1]);
+      } else {
+        tokenRefreshRetryCount = 0;
+        expireSession(); // 再生中は画面を飛ばさない（expireSession 側で判定する）
+      }
+    });
+  }
+  /* メモリ上のトークンがまだ使えるか（期限間近なら、APIを叩く前に取り直す） */
+  function tokenStillValid(){
+    if(!auth.token) return false;
+    var saved = loadSavedAuth();
+    if(!saved) return true; // 保存が無い形（取得直後など）はそのまま使う
+    return saved.expiresAt - Date.now() > 30000;
+  }
   /* GIS の読み込み完了を少し待つ（起動直後のサイレント更新用） */
   function waitForGis(cb){
     var tries = 0;
     (function check(){
-      if(gisReady() || ++tries > 25){ cb(); return; }
+      if(gisReady() || ++tries > 50){ cb(); return; }
       setTimeout(check, 200);
     })();
   }
   /* 起動時：保存済みトークンでログイン状態を復帰する */
   function tryRestoreSession(){
-    if(!loadSavedAuth()) return; // 保存が無ければ従来どおりログイン画面のまま
+    if(!loadSavedAuth()){
+      // ログイン情報が無くても、前回のキューがあれば再生だけは続けられるように本体へ入る
+      if(hasSavedPlayback()){
+        setBadge(false, "要ログイン");
+        enterApp();
+        showStatus("ログインが必要です（設定の再読み込みから）");
+      }
+      return; // 保存もキューも無ければ従来どおりログイン画面のまま
+    }
     if(restoreSavedToken()){
       enterApp();
       loadMyPlaylists();
       return;
     }
-    // 期限切れ・間近な保存がある場合は裏で静かに取り直し、成功したらそのまま入る。
-    // 失敗したら保存を消し、ログイン画面のままにする
+    // 期限切れ・間近な保存がある場合は、まず裏で静かに取り直す（数回まで再試行）。
+    // 成功したらログイン画面を見せずそのまま入り、失敗しても前回のキューがあれば
+    // 再生画面へ入って続きを聴けるようにする（保存は消さず、次回も静かに試す）
     waitForGis(function(){
-      requestToken(READ_SCOPE, loadMyPlaylists, { silent: true, onFail: function(){ clearSavedAuth(); } });
+      refreshTokenWithRetry(3).then(function(ok){
+        if(ok){
+          enterApp();
+          loadMyPlaylists();
+        } else if(hasSavedPlayback()){
+          setBadge(false, "要ログイン");
+          enterApp();
+          showStatus("ログインが必要です（設定の再読み込みから）");
+        }
+        // キューも無いときはログイン画面のまま（ボタンから通常ログインできる）
+      });
     });
   }
   function ensureToken(scope, onOk){
     var needWrite = scope === WRITE_SCOPE;
-    if(auth.token && (!needWrite || hasWriteScope())){ onOk(); return; }
-    if(!needWrite && !auth.token){
+    if(tokenStillValid() && (!needWrite || hasWriteScope())){ onOk(); return; }
+    if(!needWrite && !tokenStillValid()){
       if(restoreSavedToken()){ onOk(); return; }
       // まず操作なしのサイレント更新を試し、ダメなときだけ通常のログイン表示へ進む
       requestToken(scope, onOk, { silent: true, onFail: function(){ requestToken(scope, onOk); } });
@@ -3996,8 +4420,8 @@
     return fetch("https://www.googleapis.com/youtube/v3/" + path, opts).then(function(res){
       if(res.status === 401){
         if(!retried){
-          // 期限切れの可能性があるので、裏で静かに取り直して1回だけ再試行する
-          return refreshTokenSilently().then(function(ok){
+          // 期限切れの可能性があるので、裏で静かに取り直して（数回まで再試行）1回だけ再試行する
+          return refreshTokenWithRetry(3).then(function(ok){
             if(ok) return apiFetchInternal(path, options, true);
             expireSession();
             throw new Error("ログインの有効期限が切れました。もう一度ログインしてください");
@@ -4281,19 +4705,25 @@
   if(pPlay) pPlay.addEventListener("click", function(){
     if(!playerQueue.length) return;
     if(!ytPlayer || !ytPlayerReady){
+      bgUserPaused = false;
       createYtPlayer();
-      // 作成直後は onReady 後に再生できるよう、少し待ってから再生を試みる
+      // 作成直後は onReady 後に再生できるよう、少し待ってから再生を試みる（復元した位置から始める）
       var tries = 0;
       var iv = setInterval(function(){
         tries++;
-        if(ytPlayer && ytPlayerReady){ clearInterval(iv); loadCurrentVideo(true); try{ ytPlayer.playVideo(); }catch(e){} }
+        if(ytPlayer && ytPlayerReady){ clearInterval(iv); loadCurrentVideo(true, resumeSeekSec); try{ ytPlayer.playVideo(); }catch(e){} }
         else if(tries > 20){ clearInterval(iv); showStatus("プレイヤーの読み込み中です。もう一度押してください"); }
       }, 250);
       return;
     }
-    if(playerIsPlaying){ ytPlayer.pauseVideo(); }
+    if(playerIsPlaying){
+      bgUserPaused = true; bgResumeWanted = false; // 自分で止めたら自動再開しない
+      ytPlayer.pauseVideo();
+      persistPlayback();
+    }
     else {
-      if(!playerStarted){ loadCurrentVideo(true); }
+      bgUserPaused = false;
+      if(!playerStarted){ loadCurrentVideo(true, resumeSeekSec); }
       else { ytPlayer.playVideo(); }
     }
   });
@@ -4306,6 +4736,7 @@
     // 3段階切り替え：オフ → プレイリスト全体ループ → この曲だけリピート → オフ
     playerLoopMode = (playerLoopMode + 1) % 3;
     syncLoopBtn();
+    persistPlayback(); // ループ状態も前回の再生状態へ保存する
     scrollTracklistToPlaying(); // 曲一覧が開いている間は、操作の後も再生中の曲を一番上に保つ
     // 状態表示欄は出さない。状態はボタン自体の色と「1」の印だけで分かる形にする
     var pb2 = $("playerPrevBtn"), nb2 = $("playerNextBtn");
@@ -4341,6 +4772,7 @@
       }
     }
     /* まだ再生を開始していない場合は従来どおり全体をシャッフルする */
+    resumeSeekSec = 0; lastKnownTimeSec = 0; playbackFinished = false;
     state.result = shuffleArr(state.result);
     renderResult();
     showStatus("結果をシャッフルしました");
@@ -4357,29 +4789,44 @@
     });
     seekBarEl.addEventListener("change", function(){
       var v = +seekBarEl.value || 0;
+      lastKnownTimeSec = v;
+      if(!playerStarted) resumeSeekSec = v; // 復元直後に位置を変えたら、その位置から再生する
       if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(v, true); }catch(e){} }
       seekDragging = false;
+      persistPlayback(v);
+      updateMediaSession();
     });
     window.addEventListener("pointerup", function(){ if(seekDragging && document.activeElement !== seekBarEl) seekDragging = false; });
   }
+  var playbackPersistTick = 0;
   setInterval(function(){
     if(seekDragging || !ytPlayer || !ytPlayerReady) return;
     var sb = $("seekBar"); if(!sb) return; /* 長さ不明で無効化中の曲でも、実測のために長さの取得は続ける */
     try{
       var cur = ytPlayer.getCurrentTime(), dur = ytPlayer.getDuration();
       if(typeof dur === "number" && dur > 0){
+        lastKnownDurSec = dur;
         sb.max = Math.floor(dur);
         var sd = $("seekDur"); if(sd) sd.textContent = fmt(dur);
         // 実測の長さを、その曲の長さと合計時間へ反映する
         applyMeasuredDuration(currentResultIdx(), dur);
       }
       if(typeof cur === "number"){
+        // 復元直後・読み込み直後は、プレイヤー側の位置（先頭）で
+        // 続きの位置表示と保存を上書きしない
+        if(cur < lastKnownTimeSec - 2 && ((!playerStarted && resumeSeekSec > 0) || Date.now() - lastLoadAt < 4000)) return;
+        lastKnownTimeSec = cur;
         sb.value = Math.floor(cur);
         syncSeekFill(sb);
         var sc2 = $("seekCur"); if(sc2) sc2.textContent = fmt(cur);
         // ロック画面／通知のシーク表示にも現在位置を渡す（バックグラウンド操作用）
         if(typeof dur === "number" && dur > 0 && "mediaSession" in navigator && navigator.mediaSession.setPositionState){
-          try{ navigator.mediaSession.setPositionState({ duration: dur, playbackRate: 1, position: Math.min(Math.max(cur, 0), dur) }); }catch(e){}
+          try{ navigator.mediaSession.setPositionState({ duration: dur, playbackRate: playerIsPlaying ? 1 : 0, position: Math.min(Math.max(cur, 0), dur) }); }catch(e){}
+        }
+        // 再生位置は数秒ごとに保存する（急に消されても、ほぼ同じ位置から再開できるように）
+        if(playerIsPlaying && ++playbackPersistTick >= 6){
+          playbackPersistTick = 0;
+          persistPlayback(cur);
         }
       }
     }catch(e){ /* プレイヤー未準備時は無視 */ }
@@ -4412,6 +4859,10 @@
     }
     auth.token = null; auth.scope = ""; auth.myPlaylists = []; auth.importedIds = {}; auth.channelTitle = "";
     clearSavedAuth(); // 保存したトークンも必ず消す（次回開いたときに自動で戻らないように）
+    clearSavedPlayback(); // 前回の続きも消す（別のアカウントで開いたときに前のキューが戻らないように）
+    bgUserPaused = true; bgResumeWanted = false;
+    if(ytPlayer && ytPlayerReady){ try{ ytPlayer.stopVideo(); }catch(e){} }
+    playerIsPlaying = false; playerStarted = false;
     state.playlists = [];
     state.result = [];
     setBadge(false, "未ログイン");
@@ -4454,6 +4905,8 @@
      renderResult 側でその曲の再生を引き継ぐ。 */
   function removeResultTrack(idx){
     if(idx < 0 || idx >= state.result.length) return;
+    // 復元直後など再生開始前に今の曲を消したら、続きの位置は次の曲へ引き継がない
+    if(!playerStarted && idx === currentResultIdx()){ resumeSeekSec = 0; lastKnownTimeSec = 0; }
     if(ytPlayer && playerStarted){
       var curIdx = currentResultIdx();
       preservePlayback = {
@@ -5226,7 +5679,10 @@
        通常画面の歌詞は行の時刻そのものへシークする */
     var fromCar = !!(e.currentTarget && e.currentTarget.id === "carLyricsBody");
     var seekTarget = fromCar ? Math.max(0, l.time + carLyricsOffset) : l.time;
+    lastKnownTimeSec = seekTarget;
+    if(!playerStarted) resumeSeekSec = seekTarget;
     if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(seekTarget, true); }catch(err){} }
+    persistPlayback(seekTarget);
     var sb = $("seekBar");
     if(sb){ sb.value = Math.floor(seekTarget); syncSeekFill(sb); }
     var sc = $("seekCur"); if(sc) sc.textContent = fmt(seekTarget);
@@ -5498,6 +5954,7 @@
     /* 車モードのループも通常画面と同じ3段階切替（全体ループ→1曲リピート→解除）。曲移動はスワイプで行う */
     playerLoopMode = (playerLoopMode + 1) % 3;
     syncLoopBtn();
+    persistPlayback();
     var pb2 = $("playerPrevBtn"), nb2 = $("playerNextBtn");
     if(pb2) pb2.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos <= 0;
     if(nb2) nb2.disabled = playerLoopMode === 1 ? playerQueue.length <= 1 : playerPos >= playerQueue.length - 1;
@@ -5557,7 +6014,10 @@
         carSeeking = false;
         hideCarBig();
         if(commit){
+          lastKnownTimeSec = carSeekTarget;
+          if(!playerStarted) resumeSeekSec = carSeekTarget;
           if(ytPlayer && ytPlayerReady){ try{ ytPlayer.seekTo(carSeekTarget, true); }catch(e){} }
+          persistPlayback(carSeekTarget);
           var sb = $("seekBar");
           if(sb){ sb.value = Math.floor(carSeekTarget); syncSeekFill(sb); }
           var sc = $("seekCur"); if(sc) sc.textContent = fmt(carSeekTarget);
@@ -5875,26 +6335,31 @@
   });
 
   /* 画面が再び表示されたタイミングでも、トークンの期限が近ければ裏で静かに取り直す。
-     取り直しに失敗した場合のみログイン画面へ戻す */
-  document.addEventListener("visibilitychange", function(){
-    if(document.visibilityState !== "visible") return;
+     裏にいる間はタイマーが止められることがあるので、自動更新の予約も入れ直す。
+     取り直しに失敗しても、再生中はログイン画面へ飛ばさない（expireSession 側で判定） */
+  function refreshTokenIfNearExpiry(){
     if(!$("gateView").hidden) return; // ログイン画面では何もしない
     var saved = loadSavedAuth();
     if(!saved) return;
-    if(saved.expiresAt - Date.now() > TOKEN_MARGIN_MS) return; // まだ余裕がある
-    refreshTokenSilently().then(function(ok){
+    if(saved.expiresAt - Date.now() > TOKEN_MARGIN_MS){ scheduleTokenRefresh(); return; } // まだ余裕がある
+    refreshTokenWithRetry(3).then(function(ok){
       if(!ok) expireSession();
     });
+  }
+  document.addEventListener("visibilitychange", function(){
+    if(document.visibilityState !== "visible") return;
+    refreshTokenIfNearExpiry();
   });
+  window.addEventListener("online", function(){ refreshTokenIfNearExpiry(); });
 
   syncLoopBtn();
-  tryRestoreSession(); // 保存済みトークンがあれば、ログイン画面を出さずに復帰する
   refreshGroupChipOrder(); // 初回表示も、保存済みの重み順でプルダウンを並べる
   renderPlaylists();
   renderHiddenList();
   renderSavedMixes();
   renderExcludedList();
   renderResult();
+  tryRestoreSession(); // 保存済みトークンがあればログイン画面を出さずに復帰し、前回の再生状態も戻す
 })();
     </script>
   </body>
